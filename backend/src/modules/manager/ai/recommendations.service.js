@@ -127,12 +127,12 @@ async function generateRecommendations(lang = 'ar') {
   const fullPrompt = `${prompt}\n\n=== Hotel Analytics Data ===\n${contextJson}`;
 
   // Call Gemini AI
-  const aiResponse = await generateConsultantResponse(
+  const aiResponse = await generateConsultantResponse({
     contextData,
-    [],
-    fullPrompt,
-    language
-  );
+    conversationHistory: [],
+    currentQuestion: fullPrompt,
+    lang: language,
+  });
 
   // Parse the AI response
   const recommendationsData = parseRecommendationsResponse(aiResponse);

@@ -35,4 +35,6 @@ module.exports = {
   cookieSecure: process.env.COOKIE_SECURE !== 'false',
   lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES || 15),
   managerSessionHours: Number(process.env.MANAGER_SESSION_HOURS || 12),
+  geminiApiKey: process.env.GEMINI_API_KEY || null,
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
 };
