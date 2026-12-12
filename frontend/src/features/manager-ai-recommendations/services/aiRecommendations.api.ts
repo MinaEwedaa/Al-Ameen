@@ -8,7 +8,6 @@ import type {
   RecommendationsResult,
 } from '../types/aiRecommendations.types';
 
-// Not in the API contract yet (proposal for the backend)
 const BASE = '/manager/ai/recommendations';
 
 function unwrap<T>(response: T | { data: T }): T {

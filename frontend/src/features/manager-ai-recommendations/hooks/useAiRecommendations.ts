@@ -13,24 +13,23 @@ export function useRecommendations(language: Language) {
 }
 
 /** Replaces the list with the new recommendations */
-export function useRefreshRecommendations(language: Language) {
+export function useRefreshRecommendations() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => refreshRecommendations(language),
-    onSuccess: (result) => {
+    mutationFn: refreshRecommendations,
+    onSuccess: (result, language) => {
       queryClient.setQueryData<RecommendationsResult>(recommendationsKeys.list(language), result);
-      // The other language reloads the next time it is opened
       void queryClient.invalidateQueries({ queryKey: recommendationsKeys.all, refetchType: 'none' });
     },
   });
 }
 
 /** Saves "reviewed" or "later" and updates the card right away */
-export function useReviewRecommendation(language: Language) {
+export function useReviewRecommendation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: RecommendationReview }) => reviewRecommendation(id, body, language),
-    onSuccess: (saved) => {
+    mutationFn: ({ id, body, language }: { id: string; body: RecommendationReview; language: Language }) => reviewRecommendation(id, body, language),
+    onSuccess: (saved, { language }) => {
       queryClient.setQueryData<RecommendationsResult>(recommendationsKeys.list(language), (current) => current && {
         ...current,
         items: current.items.map((item) => (item.id === saved.id ? saved : item)),

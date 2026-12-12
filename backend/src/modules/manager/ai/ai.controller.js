@@ -64,15 +64,22 @@ async function postMessage(req, res, next) {
   }
 }
 
+function serializeRecommendation(item) {
+  return { ...item, recommendation_id: String(item._id) };
+}
+
+function sendRecommendations(res, { items, generatedAt }) {
+  res.json({
+    data: items.map(serializeRecommendation),
+    meta: { generated_at: generatedAt },
+  });
+}
+
 async function getRecommendations(req, res, next) {
   try {
     const lang = req.query.lang || 'ar';
     const recommendations = await recommendationsService.getLatestRecommendations(lang);
-    const generatedAt = recommendations[0]?.generated_at || null;
-    res.json({
-      data: recommendations,
-      meta: { generated_at: generatedAt },
-    });
+    sendRecommendations(res, recommendations);
   } catch (err) {
     next(err);
   }
@@ -80,19 +87,15 @@ async function getRecommendations(req, res, next) {
 
 async function refreshRecommendations(req, res, next) {
   try {
-    const lang = req.query.lang || 'ar';
+    const lang = req.query.lang === 'en' ? 'en' : 'ar';
     const recommendations = await recommendationsService.generateRecommendations(lang);
 
     // Cleanup old recommendations in the background
-    recommendationsService.cleanupOldRecommendations().catch((err) => {
+    recommendationsService.cleanupOldRecommendations(lang).catch((err) => {
       console.error('[Recommendations] Cleanup failed:', err);
     });
 
-    const generatedAt = recommendations[0]?.generated_at || null;
-    res.json({
-      data: recommendations,
-      meta: { generated_at: generatedAt },
-    });
+    sendRecommendations(res, recommendations);
   } catch (err) {
     next(err);
   }
@@ -108,7 +111,7 @@ async function updateRecommendation(req, res, next) {
       manager_notes,
     });
 
-    res.json({ data: recommendation });
+    res.json({ data: serializeRecommendation(recommendation) });
   } catch (err) {
     next(err);
   }

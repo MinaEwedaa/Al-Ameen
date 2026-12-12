@@ -233,6 +233,25 @@ async function generateConsultantResponse({
   currentQuestion,
   lang = 'ar',
 }) {
+  return requestGemini(buildGeminiPayload(GEMINI_SYSTEM_INSTRUCTION, contextData, conversationHistory, currentQuestion, lang));
+}
+
+function generateRecommendationsResponse({ contextData, lang, responseJsonSchema }) {
+  const systemInstruction = `You are a hotel operations analyst. Recommend actions supported by the supplied hotel metrics only.
+Write all recommendation text in the requested language. Use metric keys in supporting_stats.
+Never invent figures or infer guest satisfaction from repeat visits or operational activity.
+Aim for five to seven concise recommendations when the evidence supports them. Return fewer or none when evidence is sparse.
+Use one to three supporting metrics and one to three specific actions per recommendation.`;
+  const payload = buildGeminiPayload(systemInstruction, contextData, [], 'Generate prioritized hotel management recommendations.', lang);
+  Object.assign(payload.generationConfig, {
+    maxOutputTokens: 4096,
+    responseMimeType: 'application/json',
+    responseJsonSchema,
+  });
+  return requestGemini(payload, { requireCompleteResponse: true });
+}
+
+async function requestGemini(payload, { requireCompleteResponse = false } = {}) {
   const apiKey = process.env.GEMINI_API_KEY || '';
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
   const modelsToTry = [primaryModel, 'gemini-flash-lite-latest'].filter((v, i, a) => a.indexOf(v) === i);
@@ -241,11 +260,10 @@ async function generateConsultantResponse({
     throw new Error('Gemini API key is not configured');
   }
 
-  const payload = buildGeminiPayload(GEMINI_SYSTEM_INSTRUCTION, contextData, conversationHistory, currentQuestion, lang);
-
   // Check if using new auth key format (AQ. prefix)
   const isAuthKey = apiKey.startsWith('AQ.');
 
+  let rejectionReason;
   for (const model of modelsToTry) {
     const endpoint = isAuthKey
       ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
@@ -271,29 +289,39 @@ async function generateConsultantResponse({
         signal: controller.signal,
       });
 
-      clearTimeout(timeoutId);
-
       if (!response.ok) {
-        const errBody = await response.text().catch(() => '');
-        console.warn(`[Gemini API] Model ${model} request failed with HTTP ${response.status}: ${errBody.slice(0, 150)}`);
+        await response.body?.cancel();
+        console.warn(`[Gemini API] Model ${model} request failed with HTTP ${response.status}`);
         // If 503/429 spike, continue to fallback model
         continue;
       }
 
       const json = await response.json();
-      const candidateText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      const candidate = json.candidates?.[0];
+      if (requireCompleteResponse && candidate?.finishReason !== 'STOP') {
+        rejectionReason = candidate?.finishReason || 'MISSING_CANDIDATE';
+        continue;
+      }
+
+      const parts = candidate?.content?.parts ?? [];
+      const candidateText = requireCompleteResponse
+        ? parts.filter((part) => !part.thought).map((part) => part.text).join('')
+        : parts[0]?.text;
 
       if (candidateText && candidateText.trim().length > 0) {
         return candidateText.trim();
       }
     } catch (error) {
-      clearTimeout(timeoutId);
       console.warn(`[Gemini API] Error calling model ${model}: ${error.message}`);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
   // If all models failed or timed out, throw error
-  throw new Error('All Gemini models failed or timed out');
+  throw new Error(rejectionReason
+    ? `Gemini did not finish generating recommendations (${rejectionReason})`
+    : 'All Gemini models failed or timed out');
 }
 
 module.exports = {
@@ -301,4 +329,5 @@ module.exports = {
   buildGeminiPayload,
   generateDeterministicFallback,
   generateConsultantResponse,
+  generateRecommendationsResponse,
 };

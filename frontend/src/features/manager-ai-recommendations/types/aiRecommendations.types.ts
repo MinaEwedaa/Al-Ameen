@@ -1,7 +1,3 @@
-// AI recommendations for the manager. Not in the API contract yet: these names are the proposal for the backend.
-// The AI service reads the hotel's numbers (rooms, housekeeping, maintenance, front desk, finance, guest surveys)
-// and sends back prioritised recommendations, each with its reason and the numbers behind it.
-
 export type RecommendationCategory =
   | 'HOUSEKEEPING'
   | 'MAINTENANCE'
@@ -33,7 +29,7 @@ export interface ApiRecommendation {
 
 export interface ApiRecommendationsList {
   data: ApiRecommendation[];
-  meta?: { generated_at?: string };
+  meta?: { generated_at?: string | null };
 }
 
 export interface Recommendation {

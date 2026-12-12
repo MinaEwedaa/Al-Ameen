@@ -2860,7 +2860,7 @@
       },
       "toastNothingToExport": "No recommendations to export",
       "apiErrors": {
-        "AI_UNAVAILABLE": "The AI assistant is not available right now. The saved recommendations are still shown; try again later.",
+        "AI_UNAVAILABLE": "Could not generate recommendations right now. Please try again later.",
         "NOT_FOUND": "This recommendation no longer exists. Refresh the recommendations.",
         "VALIDATION_ERROR": "Some data is not valid. Check it and try again."
       }

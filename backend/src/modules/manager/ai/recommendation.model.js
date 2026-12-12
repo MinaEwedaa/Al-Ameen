@@ -75,4 +75,15 @@ const recommendationSchema = new Schema(
 // Index for fetching latest recommendations by language
 recommendationSchema.index({ generated_at: -1, language: 1 });
 
+const { language, generated_at, ...itemFields } = recommendationSchema.obj;
+const recommendationBatchSchema = new Schema({
+  language,
+  generated_at,
+  items: [new Schema(itemFields, { excludeIndexes: true })],
+});
+
+recommendationBatchSchema.index({ language: 1, generated_at: -1, _id: -1 });
+recommendationBatchSchema.index({ 'items._id': 1 });
+
 module.exports = model('ManagerAiRecommendation', recommendationSchema);
+module.exports.RecommendationBatch = model('ManagerAiRecommendationBatch', recommendationBatchSchema);

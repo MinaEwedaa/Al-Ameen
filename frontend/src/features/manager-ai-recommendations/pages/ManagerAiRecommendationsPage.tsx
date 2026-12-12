@@ -9,7 +9,6 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { StatCard } from '../../../components/ui/StatCard';
 import { useToast } from '../../../components/ui/ToastContext';
-import { getErrorMessage } from '../../../core/errors/getErrorMessage';
 import { useLanguage } from '../../../core/i18n/useLanguage';
 import { exportCsv } from '../../../utils/exportCsv';
 import { RecommendationCards } from '../components/RecommendationCards';
@@ -37,8 +36,8 @@ export function ManagerAiRecommendationsPage() {
   const category = (CATEGORY_OPTIONS as string[]).includes(categoryParam) ? categoryParam as RecommendationCategory : '';
 
   const listQuery = useRecommendations(language);
-  const refresh = useRefreshRecommendations(language);
-  const review = useReviewRecommendation(language);
+  const refresh = useRefreshRecommendations();
+  const review = useReviewRecommendation();
   const items = useMemo(() => [...(listQuery.data?.items ?? [])].sort(byPriority), [listQuery.data]);
   const visible = useMemo(() => (category ? items.filter((item) => item.category === category) : items), [items, category]);
   const selected = items.find((item) => item.id === searchParams.get('id')) ?? null;
@@ -64,7 +63,7 @@ export function ManagerAiRecommendationsPage() {
 
   async function refreshAll() {
     try {
-      const result = await refresh.mutateAsync();
+      const result = await refresh.mutateAsync(language);
       toast.notify(pluralText(t, 'toastRefreshed', result.items.length, language), 'success');
     } catch (error) {
       toast.notify(apiErrorText(error, t, language), 'error');
@@ -74,7 +73,7 @@ export function ManagerAiRecommendationsPage() {
   async function saveReview(body: RecommendationReview) {
     if (!selected) return;
     try {
-      await review.mutateAsync({ id: selected.id, body });
+      await review.mutateAsync({ id: selected.id, body, language });
       toast.notify(t(body.review_status === 'REVIEWED' ? 'toastReviewed' : 'toastLater'), 'success');
       updateParams({ id: null });
     } catch (error) {
@@ -120,13 +119,13 @@ export function ManagerAiRecommendationsPage() {
     return <div className="feature-page manager-ai-recs">{hero(false)}<LoadingState label={t('loading')} /></div>;
   }
 
-  if (listQuery.isError) {
+  if (listQuery.isLoadingError) {
     return (
       <div className="feature-page manager-ai-recs">
         {hero(false)}
         <ErrorState
           title={t('loadError')}
-          message={getErrorMessage(listQuery.error, language)}
+          message={apiErrorText(listQuery.error, t, language)}
           action={<Button onClick={() => { void listQuery.refetch(); }}>{t('retry')}</Button>}
         />
       </div>
