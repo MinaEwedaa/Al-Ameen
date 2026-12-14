@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createStaff,
   deactivateStaff,
-  deleteStaffPermanent,
   getShiftCoverage,
   getStaff,
   reactivateStaff,
@@ -67,14 +66,6 @@ export function useSetStaffActive() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ staffId, active }: { staffId: string; active: boolean }) => (active ? reactivateStaff(staffId) : deactivateStaff(staffId)),
-    onSuccess: () => invalidate(),
-  });
-}
-
-export function useDeleteStaff() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (staffId: string) => deleteStaffPermanent(staffId),
     onSuccess: () => invalidate(),
   });
 }

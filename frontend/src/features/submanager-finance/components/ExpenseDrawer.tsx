@@ -20,6 +20,7 @@ import './ExpenseDrawer.css';
 interface ExpenseDrawerProps {
   expense: ExpenseRecord;
   busy: boolean;
+  readOnly?: boolean;
   onClose: () => void;
   onSave: (values: ExpenseUpdate) => Promise<void>;
 }
@@ -33,7 +34,7 @@ function categoryTone(category: ExpenseCategory): 'success' | 'warning' | 'dange
   return 'danger';
 }
 
-export function ExpenseDrawer({ expense, busy, onClose, onSave }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ expense, busy, readOnly = false, onClose, onSave }: ExpenseDrawerProps) {
   const { language, t } = useLanguage();
   const notes = language === 'en' ? expense.notesEn ?? expense.notes : expense.notes;
   const recordedBy = language === 'en' ? expense.recordedByEn ?? expense.recordedBy : expense.recordedBy;
@@ -98,7 +99,7 @@ export function ExpenseDrawer({ expense, busy, onClose, onSave }: ExpenseDrawerP
       closeLabel={t('submanager.finance.details.close')}
       onClose={onClose}
       className="finance-expense-drawer"
-      footer={editing ? (
+      footer={editing && !readOnly ? (
         <>
           <Button variant="secondary" disabled={busy} onClick={() => { setEditing(false); setErrors({}); }}>
             {t('submanager.finance.details.cancelEdit')}
@@ -110,7 +111,7 @@ export function ExpenseDrawer({ expense, busy, onClose, onSave }: ExpenseDrawerP
       ) : (
         <>
           <Button variant="secondary" onClick={onClose}>{t('submanager.finance.details.close')}</Button>
-          <Button onClick={() => setEditing(true)}>{t('submanager.finance.details.edit')}</Button>
+          {!readOnly && <Button onClick={() => setEditing(true)}>{t('submanager.finance.details.edit')}</Button>}
         </>
       )}
     >

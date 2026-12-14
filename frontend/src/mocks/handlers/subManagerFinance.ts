@@ -5,7 +5,6 @@ import { expenseDetailsEn, paymentDetailsEn } from '../data/subManagerFinanceDet
 import type {
   ExpenseCategory,
   ExpenseRecord,
-  ExpenseUpdate,
   PaymentRecord,
   PaymentStatus,
 } from '../../features/submanager-finance/types/submanager-finance.types';
@@ -52,28 +51,12 @@ const expenses: ExpenseRecord[] = subManagerFinanceSeed.expenses.map((expense, i
 
 export const subManagerFinanceHandlers = [
   http.get(`${API}/sub-manager/finance`, () => HttpResponse.json({ payments, expenses })),
-  http.patch(`${API}/sub-manager/finance/payments/:paymentId`, async ({ params, request }) => {
-    const body = await request.json() as { status?: PaymentStatus };
-    const payment = payments.find((record) => record.id === params.paymentId);
-    if (!payment || !body.status || !['completed', 'pending', 'refunded', 'cancelled'].includes(body.status)) {
-      return HttpResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid payment status' } }, { status: 400 });
-    }
-    payment.status = body.status;
-    return HttpResponse.json(payment);
-  }),
-  http.patch(`${API}/sub-manager/finance/expenses/:expenseId`, async ({ params, request }) => {
-    const body = await request.json() as ExpenseUpdate;
-    const expense = expenses.find((record) => record.id === params.expenseId);
-    if (!expense || !Number.isFinite(body.amount) || body.amount <= 0 || !body.date || !body.time || !body.notes.trim()) {
-      return HttpResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid expense details' } }, { status: 400 });
-    }
-    Object.assign(expense, {
-      category: body.category,
-      amount: body.amount,
-      date: body.date,
-      time: body.time,
-      ...(body.notesEn === undefined ? { notes: body.notes.trim() } : { notesEn: body.notesEn.trim() }),
-    });
-    return HttpResponse.json(expense);
-  }),
+  http.patch(`${API}/sub-manager/finance/payments/:paymentId`, () => HttpResponse.json(
+    { error: { code: 'SUBMANAGER_FINANCE_READ_ONLY', message: 'Sub-manager finance is read-only until audited mutation workflows are implemented.' } },
+    { status: 405 },
+  )),
+  http.patch(`${API}/sub-manager/finance/expenses/:expenseId`, () => HttpResponse.json(
+    { error: { code: 'SUBMANAGER_FINANCE_READ_ONLY', message: 'Sub-manager finance is read-only until audited mutation workflows are implemented.' } },
+    { status: 405 },
+  )),
 ];

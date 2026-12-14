@@ -31,10 +31,6 @@ export async function reactivateStaff(staffId: string): Promise<void> {
   await request(`/manager/staff/${staffId}/reactivate`, { method: 'POST' });
 }
 
-export async function deleteStaffPermanent(staffId: string): Promise<void> {
-  await request(`/manager/staff/${staffId}/permanent`, { method: 'DELETE' });
-}
-
 export async function resetStaffPassword(staffId: string): Promise<string> {
   const response = await request<{ data: { temporary_password: string } }>(`/manager/staff/${staffId}/reset-password`, { method: 'POST' });
   return response.data.temporary_password;

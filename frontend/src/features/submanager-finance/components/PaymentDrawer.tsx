@@ -12,6 +12,7 @@ import './PaymentDrawer.css';
 interface PaymentDrawerProps {
   payment: PaymentRecord;
   busy: boolean;
+  readOnly?: boolean;
   onClose: () => void;
   onSave: (status: PaymentStatus) => Promise<void>;
 }
@@ -23,7 +24,7 @@ function statusTone(status: PaymentStatus): 'success' | 'warning' | 'danger' | '
   return 'neutral';
 }
 
-export function PaymentDrawer({ payment, busy, onClose, onSave }: PaymentDrawerProps) {
+export function PaymentDrawer({ payment, busy, readOnly = false, onClose, onSave }: PaymentDrawerProps) {
   const { language, t } = useLanguage();
   const [status, setStatus] = useState(payment.status);
 
@@ -51,9 +52,9 @@ export function PaymentDrawer({ payment, busy, onClose, onSave }: PaymentDrawerP
       footer={(
         <>
           <Button variant="secondary" onClick={onClose}>{t('submanager.finance.details.close')}</Button>
-          <Button disabled={busy} onClick={() => { void onSave(status); }}>
+          {!readOnly && <Button disabled={busy} onClick={() => { void onSave(status); }}>
             {t('submanager.finance.details.saveStatus')}
-          </Button>
+          </Button>}
         </>
       )}
     >
@@ -83,14 +84,14 @@ export function PaymentDrawer({ payment, busy, onClose, onSave }: PaymentDrawerP
           <p className="drawer-details__box">{notes}</p>
         </section>
 
-        <div className="finance-payment-drawer__status">
+        {!readOnly && <div className="finance-payment-drawer__status">
           <Select
             label={t('submanager.finance.details.statusUpdate')}
             value={status}
             options={statusOptions}
             onChange={(value) => setStatus(value as PaymentStatus)}
           />
-        </div>
+        </div>}
       </div>
     </Drawer>
   );

@@ -360,18 +360,9 @@ export const managerTeamHandlers = [
     return HttpResponse.json({ data: { staff_id: member.staff_id, temporary_password: makePassword() } });
   }),
 
-  http.delete(`${API}/staff/:id/permanent`, async ({ params }) => {
+  http.delete(`${API}/staff/:id/permanent`, async () => {
     await delay(300);
-    const index = staff.findIndex((item) => item.staff_id === String(params.id));
-    if (index === -1) return errorResponse('NOT_FOUND', 'Staff not found', 404);
-    const member = staff[index];
-    if (member.staff_id === CURRENT_MANAGER_ID) return errorResponse('FORBIDDEN', 'You cannot delete your own account', 403);
-    // Remove from staff array
-    staff.splice(index, 1);
-    // Remove their shifts
-    const shiftIndex = shifts.findIndex((s) => s.staff_id === member.staff_id);
-    if (shiftIndex !== -1) shifts.splice(shiftIndex, 1);
-    return HttpResponse.json({ data: { success: true, staff_id: member.staff_id, message: 'Employee permanently deleted' } });
+    return errorResponse('PERMANENT_DELETION_RETIRED', 'Permanent employee deletion is retired. Deactivate the account instead.', 410);
   }),
 
   // ---------- Shifts (contract §7) ----------

@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ChevronLeft,
   FileSpreadsheet,
-  Receipt,
   Building,
   ShieldCheck,
 } from 'lucide-react';
@@ -124,7 +123,7 @@ export function DailyClosingDrawer({
                 ? (isAr ? 'جاري الفتح...' : 'Opening...')
                 : (isAr ? 'فتح يوم مالي جديد' : 'Open New Business Day')}
             </Button>
-          ) : stage === 5 ? (
+          ) : stage === 4 ? (
             <Button
               variant="gold"
               onClick={handleCloseDay}
@@ -138,7 +137,7 @@ export function DailyClosingDrawer({
           ) : (
             <Button
               variant="primary"
-              onClick={() => setStage((prev) => (Math.min(5, prev + 1) as AuditStage))}
+              onClick={() => setStage((prev) => (Math.min(4, prev + 1) as AuditStage))}
               disabled={stage === 1 && !canClose}
             >
               <span>{isAr ? 'المرحلة التالية' : 'Next Stage'}</span>
@@ -168,7 +167,7 @@ export function DailyClosingDrawer({
 
         {isOpen ? (
           <>
-            {/* 5-Stage Stepper Header */}
+            {/* Four-stage, server-backed audit workflow */}
             <div className="night-audit-stepper" role="tablist">
               {stagesList.map((st) => {
                 const isActive = stage === st.num;
@@ -288,7 +287,13 @@ export function DailyClosingDrawer({
                   </h4>
                   <FileSpreadsheet size={20} color="#10b981" />
                 </div>
-                <table className="night-audit-ledger-table">
+                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-secondary, #94a3b8)' }}>
+                  {isAr
+                    ? 'تُعرض إجماليات اليوم الفعلية أعلاه. المطابقة المحاسبية التفصيلية غير متاحة بعد، لذلك لا نعرض أرصدة أو حالة مطابقة غير مؤكدة.'
+                    : 'The live daily totals are shown above. Detailed ledger reconciliation is not available yet, so no balances or reconciliation status are displayed.'}
+                </p>
+                {/* Retained temporarily as implementation reference; never render sample accounting values. */}
+                <table className="night-audit-ledger-table" hidden>
                   <thead>
                     <tr>
                       <th>{isAr ? 'دفتر الأستاذ' : 'Ledger'}</th>
@@ -322,7 +327,7 @@ export function DailyClosingDrawer({
                     </tr>
                   </tbody>
                 </table>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: '#10b981' }}>
+                <div hidden style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: '#10b981' }}>
                   <CheckCircle2 size={16} />
                   <span>{isAr ? 'معادلة التوازن مطابقة تماماً: رصيد البداية + المدين - الدائن = رصيد الإغلاق' : 'Trial balance fully reconciled: Opening + Debits - Credits = Closing'}</span>
                 </div>
@@ -391,10 +396,10 @@ export function DailyClosingDrawer({
                 </Button>
               ) : <div />}
 
-              {stage < 5 && (
+              {stage < 4 && (
                 <Button
                   variant="primary"
-                  onClick={() => setStage((prev) => (Math.min(5, prev + 1) as AuditStage))}
+                  onClick={() => setStage((prev) => (Math.min(4, prev + 1) as AuditStage))}
                   disabled={stage === 1 && !canClose}
                 >
                   <span>{isAr ? 'المرحلة التالية' : 'Next Stage'}</span>

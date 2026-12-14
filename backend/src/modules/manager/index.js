@@ -2,7 +2,10 @@ const router = require('express').Router();
 const { authenticate } = require('../../middleware/auth');
 const requireRole = require('../../middleware/requireRole');
 
-router.use(authenticate, requireRole('manager', 'admin', 'submanager'));
+// Sub-managers have their own deliberately limited router under /sub-manager.
+// Navigation visibility is not authorization: this boundary must be enforced
+// for direct API calls too.
+router.use(authenticate, requireRole('manager', 'admin'));
 
 router.use('/password-reset-requests', require('./passwords/password.routes'));
 router.use('/notifications', require('./notifications/notifications.routes'));

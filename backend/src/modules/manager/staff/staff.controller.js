@@ -97,16 +97,15 @@ async function resetPassword(req, res, next) {
 }
 
 async function deletePermanent(req, res, next) {
-  try {
-    const { id } = req.params;
-    const actorStaff = req.auth?.staff || req.staff;
-    const ip = req.ip;
-
-    const result = await staffService.deleteStaffPermanent(id, actorStaff, ip);
-    res.json({ data: result });
-  } catch (err) {
-    next(err);
-  }
+  // Employee records are operational and financial history. Deactivation is
+  // the supported lifecycle action; permanent removal destroys references that
+  // audits and reports must retain.
+  return res.status(410).json({
+    error: {
+      code: 'PERMANENT_DELETION_RETIRED',
+      message: 'Permanent employee deletion is retired. Deactivate the account instead.',
+    },
+  });
 }
 
 module.exports = {

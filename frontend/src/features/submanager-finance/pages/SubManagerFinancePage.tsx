@@ -430,6 +430,7 @@ export function SubManagerFinancePage() {
           key={selectedPayment.id}
           payment={selectedPayment}
           busy={paymentMutation.isPending}
+          readOnly
           onClose={closeDrawer}
           onSave={async (status) => {
             try { await paymentMutation.mutateAsync({ id: selectedPayment.id, status }); } catch { /* Toast reports the failure. */ }
@@ -441,6 +442,7 @@ export function SubManagerFinancePage() {
           key={selectedExpense.id}
           expense={selectedExpense}
           busy={expenseMutation.isPending}
+          readOnly
           onClose={closeDrawer}
           onSave={async (values) => {
             if (expenseSaveInProgress.current) return;

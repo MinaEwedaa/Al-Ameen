@@ -1,6 +1,12 @@
 const router = require('express').Router();
 const { Payment } = require('../../db/models');
-const { E } = require('../../utils/errors');
+
+const mutationsRetired = (res) => res.status(405).json({
+  error: {
+    code: 'SUBMANAGER_FINANCE_READ_ONLY',
+    message: 'Sub-manager finance is read-only until audited mutation workflows are implemented.',
+  },
+});
 
 // GET /sub-manager/finance - Get payments and expenses
 router.get('/', async (req, res, next) => {
@@ -34,52 +40,9 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// PATCH /sub-manager/finance/payments/:id - Update payment status
-router.patch('/payments/:id', async (req, res, next) => {
-  try {
-    const { status } = req.body;
-    const payment = await Payment.findById(req.params.id);
-
-    if (!payment) {
-      throw E.notFound('Payment not found');
-    }
-
-    // Note: Payment model is append-only, so we can't actually update it
-    // Return the payment as-is
-    res.json({
-      id: String(payment._id),
-      room: 'N/A',
-      guest: 'Guest',
-      amount: payment.amount / 100,
-      method: payment.method,
-      date: payment.created_at.toISOString().split('T')[0],
-      time: payment.created_at.toTimeString().split(' ')[0],
-      status: status || payment.status || 'completed',
-      reference: payment.reference || '',
-      employee: 'Staff',
-      notes: payment.notes || ''
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// PATCH /sub-manager/finance/expenses/:id - Update expense
-router.patch('/expenses/:id', async (req, res, next) => {
-  try {
-    // For now, return mock data since expenses aren't implemented
-    res.json({
-      id: req.params.id,
-      category: req.body.category || 'emergency',
-      amount: req.body.amount || 0,
-      date: req.body.date || new Date().toISOString().split('T')[0],
-      time: req.body.time || '00:00:00',
-      notes: req.body.notes || '',
-      recordedBy: 'Staff'
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+// These were previously no-op/placeholder mutations. Keep the surface read-only
+// rather than acknowledging a change that was never persisted or audited.
+router.patch('/payments/:id', (req, res) => mutationsRetired(res));
+router.patch('/expenses/:id', (req, res) => mutationsRetired(res));
 
 module.exports = router;
