@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronRight, ArrowUpRight, BedDouble, Check, CircleAlert, Clock, FileText, LogIn, MoreHorizontal, Sparkles, Wallet, Wrench, type LucideIcon } from 'lucide-react';
-import { Card } from '../../../components/ui/Card';
+import { ArrowLeft, ArrowLeftRight, BedDouble, Check, Clock, FileText, LogIn, MoreHorizontal, Sparkles, Wallet, Wrench, type LucideIcon } from 'lucide-react';
 import { EmptyState } from '../../../components/common/EmptyState';
+import { Card } from '../../../components/ui/Card';
 import { ErrorState } from '../../../components/common/ErrorState';
 import { LoadingState } from '../../../components/common/LoadingState';
 import { getErrorMessage } from '../../../core/errors/getErrorMessage';
@@ -157,14 +157,10 @@ export function DashboardPage() {
           {data.stats.map((stat) => (
             <Card className={`dashboard-page__stat-card dashboard-page__stat-card--${stat.tone}`} key={stat.id}>
               <span className="dashboard-page__stat-icon"><DashboardIcon name={stat.icon} /></span>
-              <div className="dashboard-page__stat-value-row">
+                           <div className="dashboard-page__stat-value-row">
                 <strong>{stat.format === 'currency' ? formatCurrency(stat.value, language) : formatNumber(stat.value, language)}</strong>
-                <span className={`dashboard-page__stat-marker dashboard-page__stat-marker--${stat.marker}`} aria-label={t(`dashboard.stats.${stat.marker}`)}>
-                  {stat.marker === 'warning' ? <CircleAlert aria-hidden="true" /> : <ArrowUpRight aria-hidden="true" />}
-                </span>
               </div>
               <span className="dashboard-page__stat-label">{t(stat.labelKey)}</span>
-              <span className="dashboard-page__stat-caption">{t(stat.captionKey)}</span>
             </Card>
           ))}
         </div>
@@ -195,20 +191,33 @@ export function DashboardPage() {
             </div>
             <MoreHorizontal className="dashboard-page__more" aria-hidden="true" />
           </div>
-          <ul className="dashboard-page__activity-list">
-            {data.activity.map((activity) => (
-              <li key={activity.id}>
-                <span className={`dashboard-page__activity-icon dashboard-page__activity-icon--${activity.tone}`}><DashboardIcon name={activity.icon} /></span>
-                <div className="dashboard-page__activity-copy">
-                  <strong>{t(activity.titleKey)}</strong>
-                  <span>{t(activity.descriptionKey)}</span>
-                </div>
-                <time>{t('dashboard.activity.agoMinutes').replace('{value}', formatNumber(activity.timeMinutesAgo, language))}</time>
-              </li>
-            ))}
-          </ul>
-          <Link className="dashboard-page__view-all" to={ROUTES.shiftReport}>{t('dashboard.activity.viewAll')}<ArrowLeft aria-hidden="true" /></Link>
-        </Card>
+           {data.activity.length === 0 ? (
+            <p className="dashboard-page__attention-empty">{t('dashboard.activity.empty')}</p>
+          ) : (
+            <ul className="dashboard-page__activity-list">
+              {data.activity.map((activity) => {
+                const room = activity.roomNumber ? `${t('roomLabel')} ${activity.roomNumber}` : '';
+                const money = activity.amount !== undefined
+                  ? `${formatCurrency(activity.amount, language)} · ${t(`dashboard.activity.methods.${activity.method}`)}`
+                  : '';
+                const minutes = Math.max(0, Math.floor((now.getTime() - new Date(activity.at).getTime()) / 60000));
+                const ago = minutes < 60
+                  ? t('dashboard.activity.agoMinutes').replace('{value}', formatNumber(minutes, language))
+                  : t('dashboard.activity.agoHours').replace('{value}', formatNumber(Math.floor(minutes / 60), language));
+                return (
+                  <li key={activity.id}>
+                    <span className={`dashboard-page__activity-icon dashboard-page__activity-icon--${activity.tone}`}><DashboardIcon name={activity.icon} /></span>
+                    <div className="dashboard-page__activity-copy">
+                      <strong>{t(`dashboard.activity.kinds.${activity.kind}`)}</strong>
+                      <span>{[room, money].filter(Boolean).join(' · ') || '—'}</span>
+                    </div>
+                    <time>{ago}</time>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+       </Card>
       </section>
 
       <section className="dashboard-page__content-grid dashboard-page__actions-grid">
@@ -230,16 +239,20 @@ export function DashboardPage() {
         <Card className="dashboard-page__panel dashboard-page__attention-panel">
           <div className="dashboard-page__panel-heading">
             <div><h2>{t('dashboard.attention.title')}</h2><p>{t('dashboard.attention.caption')}</p></div>
-            <span className="dashboard-page__open-pill">{t('dashboard.attention.openCount')}</span>
+            <span className="dashboard-page__open-pill">{t('dashboard.attention.openCount').replace('{value}', formatNumber(data.attentionOpenCount, language))}</span>
           </div>
-          <ul className="dashboard-page__attention-list">
-            {data.needsAttention.map((item) => (
-              <li className={`dashboard-page__attention-item dashboard-page__attention-item--${item.severity}`} key={item.id}>
-                <div><strong>{t(item.titleKey)}</strong><span>{t(item.detailKey)}</span></div>
-                <span className="dashboard-page__attention-icon"><DashboardIcon name={item.icon} /></span>
-              </li>
-            ))}
-          </ul>
+           {data.needsAttention.length === 0 ? (
+            <p className="dashboard-page__attention-empty">{t('dashboard.attention.empty')}</p>
+          ) : (
+            <ul className="dashboard-page__attention-list">
+              {data.needsAttention.map((item) => (
+                <li className={`dashboard-page__attention-item dashboard-page__attention-item--${item.severity}`} key={item.id}>
+                  <div><strong>{t(item.titleKey)}</strong><span>{t(item.detailKey)}</span></div>
+                  <span className="dashboard-page__attention-icon"><DashboardIcon name={item.icon} /></span>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="dashboard-page__attention-legend">
             <strong>{t('dashboard.attention.legend')}</strong>
             <span><i className="dashboard-page__legend-dot dashboard-page__legend-dot--danger" />{t('dashboard.attention.critical')}</span>
@@ -250,20 +263,6 @@ export function DashboardPage() {
           </div>
         </Card>
       </section>
-
-      <footer className="dashboard-page__pulse">
-        <div className="dashboard-page__pulse-copy"><span>{t('dashboard.pulse.title')}</span><strong>{t('dashboard.pulse.headline')}</strong><p>{t('dashboard.pulse.message')}</p></div>
-        <div className="dashboard-page__pulse-metrics">
-          <div><span>{t('dashboard.pulse.arrivals')}</span><strong>{formatNumber(data.pulse.arrivals, language)}</strong></div>
-          <div><span>{t('dashboard.pulse.completed')}</span><strong>{formatNumber(data.pulse.completedTasks, language)}</strong></div>
-          <div><span>{t('dashboard.pulse.pending')}</span><strong>{formatNumber(data.pulse.pendingTasks, language)}</strong></div>
-          <div><span>{t('dashboard.pulse.revenue')}</span><strong>{formatCurrency(data.pulse.revenue, language)}</strong></div>
-        </div>
-        <Link className="ui-button ui-button--gold dashboard-page__pulse-action" to={ROUTES.shiftReport}>
-          {t('dashboard.pulse.openSummary')}
-          {language === 'ar' ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
-        </Link>
-      </footer>
     </div>
   );
 }

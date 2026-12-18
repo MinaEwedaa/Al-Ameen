@@ -9,3 +9,6 @@
 .room-status-badge--cleaning { color: var(--color-status-cleaning-text); background: var(--color-status-cleaning-soft); }
 .room-status-badge--reserved { color: var(--color-gold); background: var(--color-gold-soft); }
 .room-status-badge--maintenance { color: var(--color-amber); background: var(--color-amber-soft); }
+
+.room-status-badge--under_renovation,
+.room-status-badge--storage { color: #6b6f6c; background: #ecebe7; }

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
+import { useToast } from '../../../components/ui/ToastContext';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ErrorState } from '../../../components/common/ErrorState';
@@ -23,10 +24,11 @@ import { getErrorMessage } from '../../../core/errors/getErrorMessage';
 import { AppError } from '../../../core/errors/AppError';
 import { getAuthSession } from '../../../core/auth/authManager';
 import { getTranslation, type Language } from '../../../core/i18n';
-import { formatNumber, formatPercent } from '../../../utils/format';
+import { formatNumber } from '../../../utils/format';
 import type { CleaningTask, MaintenanceIssue, ShiftSummary } from '../types/shift-handover.types';
 import { getShiftReport } from '../services/shift-handover.api';
 import { useHandoverShift, useShiftSummary } from '../hooks/useShiftHandover';
+import { useAllRooms } from '../../rooms/services/useRooms';
 import './ShiftHandoverPage.css';
 
 const locale = (language: Language) => (language === 'ar' ? 'ar-EG' : 'en-EG');
@@ -64,8 +66,14 @@ interface TimelineEntry {
   time: string;
 }
 
-function getTimelineItems(summary: ShiftSummary, t: (key: string) => string, language: Language): TimelineEntry[] {
-  const room = (id: number) => t('handoverPage.timeline.room').replace('{room}', formatNumber(id, language));
+function getTimelineItems(
+  summary: ShiftSummary,
+  t: (key: string) => string,
+  language: Language,
+  roomNumbers: Map<string, string>,
+): TimelineEntry[] {
+  const room = (id: string) =>
+    t('handoverPage.timeline.room').replace('{room}', formatClockText(roomNumbers.get(id) ?? '—', language));
   const items = [
     ...summary.cleaning_tasks.map((task: CleaningTask) => ({
       id: `cleaning-${task.task_id}`,
@@ -103,54 +111,104 @@ export function ShiftHandoverPage() {
   const staffName = getAuthSession()?.staffName || t('topbar.userName');
   const avatarLetter = Array.from(staffName)[0] ?? '';
   const handover = useHandoverShift();
+  const { data: rooms } = useAllRooms();
+  const roomNumbers = new Map<string, string>((rooms ?? []).map((room) => [room.id, room.number]));
   const { data: summary, isLoading, isError, error, refetch } = useShiftSummary(!handover.isSuccess);
   const [notes, setNotes] = useState<string | null>(null);
   const [reportError, setReportError] = useState<unknown>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [reportDownloaded, setReportDownloaded] = useState(false);
+  // Shown above the page after the handover when the report could not be downloaded automatically
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const toast = useToast();
 
-  async function downloadReport() {
-    if (!summary) return;
+  const isHandedOver = handover.isSuccess || summary?.shift.status === 'handed_over';
+
+  // Returns null when the file was downloaded, otherwise the error
+  async function downloadReport(shiftId = summary?.shift.shift_id): Promise<unknown> {
+    if (!shiftId) return null;
     setIsDownloading(true);
     setReportError(null);
     try {
-      const report = await getShiftReport(summary.shift.shift_id);
+      const report = await getShiftReport(shiftId);
       const url = URL.createObjectURL(report);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `shift-${summary.shift.shift_id}-report.pdf`;
+      link.download = `shift-${shiftId}-report.pdf`;
+      // In the page, and the file URL kept a moment, so the browser has started the download
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setReportDownloaded(true);
+      setReportNotice(null);
+      return null;
     } catch (downloadError) {
       setReportError(downloadError);
+      return downloadError;
     } finally {
       setIsDownloading(false);
     }
   }
 
-  // The form submit only asks for confirmation; the handover is sent after "confirm and send"
+  // The form submit only opens the confirmation dialog; the handover is sent after "confirm and send"
   function requestHandover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (handover.isSuccess || handover.isPending) return;
+    setAcknowledged(false);
     setIsConfirming(true);
   }
 
-  function confirmHandover() {
+  // PO: the official report must download automatically once the handover succeeds.
+  // The dialog stays open (confirm disabled) while sending, so it cannot be sent twice.
+  async function confirmHandover() {
+    if (!acknowledged || handover.isPending) return;
+    let shift;
+    try {
+      shift = await handover.mutateAsync({ shift_notes: notes ?? summary?.shift.shift_notes ?? '' });
+    } catch {
+      // Same as before: the error is shown on the page and the shift stays open
+      setIsConfirming(false);
+      return;
+    }
     setIsConfirming(false);
-    handover.mutate({ shift_notes: notes ?? summary?.shift.shift_notes ?? '' });
+
+    const reportFailed = () => {
+      setReportError(null);
+      setReportNotice(t('handoverPage.reportFailed'));
+      toast.notify(t('handoverPage.reportFailed'), 'warning');
+    };
+
+    // When the response says the report was not created, do not try to download it
+    if (shift.report_status && shift.report_status !== 'ready') {
+      reportFailed();
+      return;
+    }
+
+    const downloadError = await downloadReport(shift.shift_id);
+    if (!downloadError) {
+      toast.notify(t('handoverPage.success'), 'success');
+    } else if (downloadError instanceof AppError && downloadError.code === 'NOT_FOUND') {
+      // The backend answers "not found" when the report was not created at handover
+      reportFailed();
+    } else {
+      // Handed over, but the file did not download: the "download report" button stays for another try
+      setReportError(null);
+      setReportNotice(t('handoverPage.downloadFailed'));
+      toast.notify(t('handoverPage.success'), 'success');
+    }
   }
 
   const hero = (actions: boolean) => (
     <PageHero eyebrow={t('handoverPage.eyebrow')} title={t('handoverPage.title')} description={t('handoverPage.description')}>
       {actions && (
         <>
-          <Button variant="glass" onClick={() => void downloadReport()} disabled={isDownloading}>
-            <FileText aria-hidden="true" />
-            {isDownloading ? t('handoverPage.preparing') : t('handoverPage.export')}
-          </Button>
-          <Button variant="gold" form="shift-handover-form" type="submit" disabled={handover.isSuccess || handover.isPending}>
+     
+          <Button className="shift-handover__submit" variant="gold" form="shift-handover-form" type="submit" disabled={isHandedOver || handover.isPending}>
             <ArrowLeftRight aria-hidden="true" />
-            {handover.isPending ? t('handoverPage.submitting') : handover.isSuccess ? t('handoverPage.submitted') : t('handoverPage.submit')}
+            {handover.isPending ? t('handoverPage.submitting') : isHandedOver ? t('handoverPage.submitted') : t('handoverPage.submit')}
           </Button>
         </>
       )}
@@ -181,6 +239,9 @@ export function ShiftHandoverPage() {
     );
   }
 
+  // Revenue (stays checked in this shift) when the backend sends the split, otherwise all payments as before
+  const revenue = summary.revenue ?? summary.payments;
+
   const pendingRows: Tile[] = [
     { key: 'cleaning', label: t('handoverPage.pending.cleaning'), value: summary.pending.cleaning_tasks.length, icon: Sparkles },
     { key: 'maintenance', label: t('handoverPage.pending.maintenance'), value: summary.pending.maintenance_issues.length, icon: Wrench },
@@ -197,20 +258,36 @@ export function ShiftHandoverPage() {
     { key: 'departures', label: t('handoverPage.completed.departures'), value: summary.check_outs, icon: LogOut },
   ];
 
-  const timelineItems = getTimelineItems(summary, t, language);
-  const isHandedOver = handover.isSuccess || summary?.shift.status === 'handed_over';
+  const timelineItems = getTimelineItems(summary, t, language, roomNumbers);
   const shiftNotes = notes ?? summary.shift.shift_notes ?? '';
-  const trackedTasks = [...summary.cleaning_tasks, ...summary.maintenance_issues];
-  const completedTasks = summary.cleaning_tasks.filter((task) => task.status === 'done').length
-    + summary.maintenance_issues.filter((issue) => issue.status === 'resolved').length;
-  const completionPercent = trackedTasks.length ? Math.round((completedTasks / trackedTasks.length) * 100) : 0;
-  const percentText = formatPercent(completionPercent, language);
   const shiftType = t(`handoverPage.shiftType.${summary.shift.shift_type}`);
   const shiftHours = `${formatClockText(summary.shift.start_time, language)} — ${formatClockText(summary.shift.end_time, language)}`;
 
   return (
     <div className="feature-page shift-handover">
       {hero(true)}
+
+      {isHandedOver && reportNotice && <ErrorState title={t('handoverPage.actionError')} message={reportNotice} />}
+
+      {isHandedOver && (
+        <Card className="shift-handover__report">
+          <div>
+            <span className={`shift-handover__badge ${reportDownloaded ? 'shift-handover__badge--done' : 'shift-handover__badge--pending'}`}>
+              {reportDownloaded ? t('handoverPage.reportDone') : t('handoverPage.reportPending')}
+            </span>
+            <h2>{t('handoverPage.reportTitle')}</h2>
+            <p>{reportDownloaded ? t('handoverPage.reportDescDone') : t('handoverPage.reportDesc')}</p>
+          </div>
+          <Button variant="gold" onClick={() => void downloadReport()} disabled={isDownloading}>
+            <FileText aria-hidden="true" />
+            {isDownloading
+              ? t('handoverPage.preparing')
+              : reportDownloaded
+                ? t('handoverPage.reportDownloadAgain')
+                : t('handoverPage.reportDownload')}
+          </Button>
+        </Card>
+      )}
 
       <Card className="shift-handover__info">
         <div className="shift-handover__info-staff">
@@ -220,20 +297,6 @@ export function ShiftHandoverPage() {
         <div><span>{t('handoverPage.info.shift')}</span><strong>{shiftType}</strong></div>
         <div><span>{t('handoverPage.info.hours')}</span><strong>{shiftHours}</strong></div>
         <div><span>{t('handoverPage.info.date')}</span><strong>{formatShiftDate(summary.shift.shift_date, language)}</strong></div>
-        <div className="shift-handover__readiness">
-          <span>{t('handoverPage.info.readiness')}</span>
-          <strong>{percentText}</strong>
-          <div
-            className="shift-handover__progress"
-            role="progressbar"
-            aria-label={t('handoverPage.info.readiness')}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={completionPercent}
-          >
-            <span style={{ width: `${completionPercent}%` }} />
-          </div>
-        </div>
       </Card>
 
       <div className="shift-handover__row shift-handover__row--wide-start">
@@ -301,12 +364,20 @@ export function ShiftHandoverPage() {
             <Wallet aria-hidden="true" />
           </div>
           <span className="shift-handover__finance-label">{t('handoverPage.finance.total')}</span>
-          <strong className="shift-handover__finance-total">{formatAmount(summary.payments.total, language)}</strong>
+          <strong className="shift-handover__finance-total">{formatAmount(revenue.total, language)}</strong>
           <div className="shift-handover__finance-breakdown">
-            <div><span>{t('handoverPage.finance.cash')}</span><strong>{formatAmount(summary.payments.cash, language)}</strong></div>
-            <div><span>{t('handoverPage.finance.instapay')}</span><strong>{formatAmount(summary.payments.instapay, language)}</strong></div>
-            <div><span>{t('handoverPage.finance.vodafone')}</span><strong>{formatAmount(summary.payments.vodafone_cash, language)}</strong></div>
+            <div><span>{t('handoverPage.finance.cash')}</span><strong>{formatAmount(revenue.cash, language)}</strong></div>
+            <div><span>{t('handoverPage.finance.instapay')}</span><strong>{formatAmount(revenue.instapay, language)}</strong></div>
+            <div><span>{t('handoverPage.finance.vodafone')}</span><strong>{formatAmount(revenue.vodafone_cash, language)}</strong></div>
           </div>
+          {summary.collections_total !== undefined && (
+            <div className="shift-handover__finance-breakdown shift-handover__finance-debts">
+              <div title={t('handoverPage.finance.debtsHint')}>
+                <span>{t('handoverPage.finance.debts')}</span>
+                <strong>{formatAmount(summary.collections_total, language)}</strong>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 
@@ -334,24 +405,13 @@ export function ShiftHandoverPage() {
         <div className="shift-handover__footer">
           <div className="shift-handover__footer-copy">
             <span>{t('handoverPage.footer.eyebrow')}</span>
-            <strong>{isHandedOver ? t('handoverPage.footer.done') : t('handoverPage.footer.progress').replace('{percent}', percentText)}</strong>
+            {isHandedOver && <strong>{t('handoverPage.footer.done')}</strong>}
             <p>{t('handoverPage.footer.message')}</p>
+            {!isHandedOver && <p className="shift-handover__export-hint">{t('handoverPage.exportHint')}</p>}
           </div>
-          <div
-            className="shift-handover__ring"
-            style={{ '--ring-value': `${completionPercent}%` } as CSSProperties}
-            aria-hidden="true"
-          >
-            <span>{percentText}</span>
-          </div>
-          <div className="shift-handover__footer-actions">
-            <Button variant="glass" disabled title={t('handoverPage.footer.draftUnavailable')}>{t('handoverPage.footer.draft')}</Button>
-            <Button variant="glass" onClick={() => void downloadReport()} disabled={isDownloading}>
-              <FileText aria-hidden="true" />
-              {isDownloading ? t('handoverPage.preparing') : t('handoverPage.footer.report')}
-            </Button>
-            <Button variant="gold" type="submit" disabled={isHandedOver || handover.isPending}>
-              {isHandedOver ? <Check aria-hidden="true" /> : null}
+                    <div className="shift-handover__footer-actions">
+            <Button className="shift-handover__submit" variant="gold" type="submit" disabled={isHandedOver || handover.isPending}>
+              {isHandedOver ? <Check aria-hidden="true" /> : <ArrowLeftRight aria-hidden="true" />}
               {handover.isPending ? t('handoverPage.submitting') : isHandedOver ? t('handoverPage.submitted') : t('handoverPage.submit')}
             </Button>
           </div>
@@ -366,9 +426,21 @@ export function ShiftHandoverPage() {
           confirmLabel={t('handoverPage.confirm.confirm')}
           cancelLabel={t('handoverPage.confirm.cancel')}
           busy={handover.isPending}
-          onConfirm={confirmHandover}
-          onCancel={() => setIsConfirming(false)}
-        />
+          confirmDisabled={!acknowledged}
+          onConfirm={() => void confirmHandover()}
+          onCancel={() => {
+            if (!handover.isPending) setIsConfirming(false);
+          }}
+        >
+          <label className="shift-handover__ack">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(event) => setAcknowledged(event.target.checked)}
+            />
+            <span>{t('handoverPage.confirmAck')}</span>
+          </label>
+        </ConfirmDialog>
       )}
     </div>
   );

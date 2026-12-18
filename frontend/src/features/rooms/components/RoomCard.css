@@ -1,0 +1,140 @@
+.room-card {
+  --room-card-accent: var(--color-primary);
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--room-card-accent);
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.room-card:hover,
+.room-card:focus-visible {
+  border-color: var(--room-card-accent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.room-card--available { --room-card-accent: var(--color-primary); }
+.room-card--occupied { --room-card-accent: var(--color-gold); }
+.room-card--reserved { --room-card-accent: #4f7bd9; }
+.room-card--cleaning { --room-card-accent: var(--color-status-cleaning-text); }
+.room-card--maintenance { --room-card-accent: #7c5cbf; }
+
+.room-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.room-card__number {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.room-card__vip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-gold);
+  background: var(--color-gold-soft);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.room-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--room-card-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.room-card__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--room-card-accent);
+}
+
+.room-card__vip svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* Capacity on one side, guest / reservation note on the other */
+.room-card__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 1.6rem;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+}
+
+.room-card__footer {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-card__id {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.room-card__label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+.room-card--under_renovation,
+.room-card--storage { --room-card-accent: #8a8f8b; }
+
+/* Under renovation / storage: not in service for guests, so the card is faded */
+.room-card--out-of-service {
+  border-style: dashed;
+  border-inline-start-width: 1px;
+  background: var(--color-surface-muted);
+  opacity: 0.6;
+  filter: grayscale(0.6);
+}
+
+.room-card--out-of-service:hover,
+.room-card--out-of-service:focus-visible {
+  opacity: 0.85;
+}
+
+.room-card__capacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.room-card__capacity svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}

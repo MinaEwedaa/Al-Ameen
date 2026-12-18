@@ -124,7 +124,22 @@ const stayDays = (inDay, nights) =>
     DateTime.fromISO(inDay).plus({ days: i }).toFormat('yyyy-MM-dd')
   );
 
+  // Early check-in fee tiers (Cairo hour of the REAL check-in moment).
+// Change the limits here only.
+const EARLY_FULL_BEFORE_HOUR = 3; // 00:00-02:59 -> one extra full night
+const EARLY_HALF_BEFORE_HOUR = 5; // 03:00-04:59 -> one extra half day; 05:00-11:59 -> free
+
+function earlyArrivalTier(now, checkInAt) {
+  if (now >= checkInAt) return 'none';
+  const hour = DateTime.fromJSDate(now, { zone: ZONE }).hour;
+  if (hour < EARLY_FULL_BEFORE_HOUR) return 'full';
+  if (hour < EARLY_HALF_BEFORE_HOUR) return 'half';
+  return 'none';
+}
 module.exports = {
+   EARLY_HALF_BEFORE_HOUR,
+   earlyArrivalTier, 
+   EARLY_FULL_BEFORE_HOUR, 
   ZONE,
   SHIFTS,
   SHIFT_HOURS,

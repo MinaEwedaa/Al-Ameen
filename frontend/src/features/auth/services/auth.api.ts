@@ -12,9 +12,9 @@ export async function logoutRequest(): Promise<void> {
   await request<void>('/auth/logout', { method: 'POST' });
 }
 
-export async function requestPasswordReset(username: string): Promise<{ data: { message: string } }> {
-  return request<{ data: { message: string } }>('/auth/password-reset-requests', {
+export async function requestPasswordReset(username: string): Promise<void> {
+  await request('/auth/password-reset-requests', {
     method: 'POST',
     body: { username },
   });
-}
+}

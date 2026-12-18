@@ -323,8 +323,8 @@ describe('Reservations Lookup & Stay Folio API (GET /reservations and GET /reser
     expect(checkInRes.body.reservation_id).toBe(resId);
     expect(checkInRes.body.status).toBe('checked_in');
     expect(checkInRes.body.early_arrival).toBe(true);
-    // 2 nights @ 2000 = 4000 + 800 half_day = 4800
-    expect(checkInRes.body.total_amount).toBe(4800);
+     // 09:00 is free under the new rule: 2 nights @ 2000 = 4000
+    expect(checkInRes.body.total_amount).toBe(4000);
   });
 
   test('POST /reservations/:id/extend allows extending stay by room number directly', async () => {

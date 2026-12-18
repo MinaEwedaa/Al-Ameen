@@ -24,11 +24,19 @@ import type { RoomStatus } from '../../types/common.types';
 // شكل الغرفة كما يرجعه الـ API (معرّف هنا عشان الـ mocks ماتعتمدش على types الـ features)
 interface Room {
   room_id: number;
-  room_type: string;
+  room_number: string;
+  floor: number;
+  /** 'VIP' or 'Normal'; null for a storage room */
+  room_type: string | null;
+  /** Guests the room takes (2, 3, 4); null when not decided yet (renovation) or for storage */
+  capacity: number | null;
   status: RoomStatus;
   description: string;
   price_per_night: number;
   half_day_price: number;
+  current_guest_name: string | null;
+  view: 'nile' | 'garden' | 'city' | null;
+  updated_at: string;
 }
 import type {
   CleaningTask,
@@ -63,69 +71,78 @@ const mockShift = {
   shift_notes: null as string | null,
 };
 
-const rooms: Room[] = [
-  {
-    room_id: 101,
-    room_type: 'single',
-    status: 'available',
-    description: 'Single room',
-    price_per_night: 1200,
-    half_day_price: 600,
-  },
-  {
-    room_id: 102,
-    room_type: 'double',
-    status: 'occupied',
-    description: 'Double room',
-    price_per_night: 1800,
-    half_day_price: 900,
-  },
-  {
-    room_id: 103,
-    room_type: 'double',
-    status: 'cleaning',
-    description: 'Double room',
-    price_per_night: 1800,
-    half_day_price: 900,
-  },
+// The hotel's 36 rooms as agreed with the Product Owner:
+// [number, type, capacity, status, price per night (EGP)]
+// - under_renovation: 108 110 208 210 308 310 (VIP, capacity not decided yet)
+// - storage: 102 103 111 202 (not guest rooms: no type, no capacity)
+const ROOM_ROWS: Array<[string, 'VIP' | 'Normal' | null, number | null, RoomStatus, number]> = [
+  ['101', 'VIP', 3, 'available', 700], ['102', null, null, 'storage', 0], ['103', null, null, 'storage', 0],
+  ['104', 'Normal', 3, 'occupied', 300], ['105', 'Normal', 2, 'available', 250], ['106', 'Normal', 3, 'available', 300],
+  ['107', 'Normal', 2, 'reserved', 250], ['108', 'VIP', null, 'under_renovation', 700], ['109', 'Normal', 2, 'available', 500],
+  ['110', 'VIP', null, 'under_renovation', 700], ['111', null, null, 'storage', 0], ['112', 'VIP', 2, 'available', 600],
+  ['201', 'VIP', 3, 'occupied', 700], ['202', null, null, 'storage', 0], ['203', 'Normal', 3, 'available', 300],
+  ['204', 'Normal', 3, 'available', 300], ['205', 'Normal', 2, 'available', 250], ['206', 'Normal', 3, 'occupied', 300],
+  ['207', 'Normal', 2, 'cleaning', 250], ['208', 'VIP', null, 'under_renovation', 700], ['209', 'Normal', 2, 'available', 500],
+  ['210', 'VIP', null, 'under_renovation', 700], ['211', 'Normal', 4, 'available', 450], ['212', 'VIP', 2, 'reserved', 600],
+  ['301', 'VIP', 3, 'available', 700], ['302', 'Normal', 4, 'available', 450], ['303', 'Normal', 3, 'available', 300],
+  ['304', 'Normal', 3, 'occupied', 300], ['305', 'Normal', 2, 'maintenance', 250], ['306', 'Normal', 3, 'available', 300],
+  ['307', 'Normal', 2, 'available', 250], ['308', 'VIP', null, 'under_renovation', 700], ['309', 'Normal', 2, 'available', 500],
+  ['310', 'VIP', null, 'under_renovation', 700], ['311', 'Normal', 4, 'cleaning', 450], ['312', 'VIP', 2, 'available', 600],
 ];
+
+const GUESTS: Record<string, string> = { '104': 'محمود حسن', '201': 'سارة أحمد', '206': 'كريم عادل', '304': 'ليلى منصور' };
+
+const rooms: Room[] = ROOM_ROWS.map(([number, type, capacity, status, price]) => ({
+  room_id: Number(number),
+  room_number: number,
+  floor: Number(number[0]),
+  room_type: type,
+  capacity,
+  status,
+  description: status === 'storage' ? 'Storage room' : status === 'under_renovation' ? 'Under renovation' : '',
+  price_per_night: price,
+  half_day_price: price / 2,
+  current_guest_name: GUESTS[number] ?? null,
+  view: status === 'storage' ? null : 'nile',
+  updated_at: now,
+}));
 
 const cleaningTasks: CleaningTask[] = [
   {
-    task_id: 1,
-    room_id: 103,
+    task_id: '1',
+    room_id: '207',
     priority: 'medium',
     status: 'pending',
     notes: 'Clean room after checkout',
     cleaner_name: 'Demo Cleaner',
     assigned_date: now,
     finished_date: null,
-    shift_id: 41,
-    assigned_by_staff_id: 1,
+    shift_id: '41',
+    assigned_by_staff_id: '1',
   },
 ];
 
 const maintenanceIssues: MaintenanceIssue[] = [
   {
-    issue_id: 1,
-    room_id: 102,
+    issue_id: '1',
+    room_id: '305',
     problem: 'Air conditioning inspection',
     priority: 'medium',
     status: 'open',
     notes: null,
     created_date: now,
     resolved_date: null,
-    shift_id: 41,
-    staff_id: 1,
+    shift_id: '41',
+    staff_id: '1',
   },
 ];
 
 const payments: Payment[] = [
   {
-    payment_id: 900,
-    reservation_id: 55,
-    staff_id: 1,
-    shift_id: 41,
+    payment_id: '900',
+    reservation_id: '55',
+    staff_id: '1',
+    shift_id: '41',
     amount: 1500,
     payment_method: 'cash',
     notes: 'Demo payment',
@@ -170,16 +187,18 @@ function errorResponse(
   );
 }
 
-function paymentTotals() {
-  const cash = payments
+const DEBT_RESERVATION_ID = '55';
+
+function paymentTotals(list: Payment[] = payments) {
+  const cash = list
     .filter((p) => p.payment_method === 'cash')
     .reduce((sum, p) => sum + p.amount, 0);
 
-  const instapay = payments
+  const instapay = list
     .filter((p) => p.payment_method === 'instapay')
     .reduce((sum, p) => sum + p.amount, 0);
 
-  const vodafoneCash = payments
+  const vodafoneCash = list
     .filter((p) => p.payment_method === 'vodafone_cash')
     .reduce((sum, p) => sum + p.amount, 0);
 
@@ -198,6 +217,8 @@ function roomsByStatus() {
     occupied: 0,
     cleaning: 0,
     maintenance: 0,
+    under_renovation: 0,
+    storage: 0,
   };
   rooms.forEach((room) => {
     counts[room.status] += 1;
@@ -216,9 +237,9 @@ const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const PAYMENT_METHODS = ['cash', 'instapay', 'vodafone_cash'];
 
 // الحجز التجريبي رقم 55: إجماليه 4500 (السيرفر هو اللي بيحسب الإجمالي، مش العميل)
-const RESERVATION_TOTALS: Record<number, number> = { 55: 4500 };
+const RESERVATION_TOTALS: Record<string, number> = { '55': 4500 };
 
-function reservationTotals(reservationId: number) {
+function reservationTotals(reservationId: string) {
   const total = RESERVATION_TOTALS[reservationId];
   if (total === undefined) return null;
   const paid = payments
@@ -256,6 +277,9 @@ const ROOM_TRANSITIONS: Record<string, string[]> = {
   occupied: [],
   cleaning: ['available', 'maintenance'],
   maintenance: ['available', 'cleaning'],
+  // Out of service: only the manager / backend changes them
+  under_renovation: [],
+  storage: [],
 };
 
 const roomHistory: Array<{
@@ -412,23 +436,23 @@ const writeHandlers = [
     }
 
     const task: CleaningTask = {
-      task_id: newId(),
-      room_id: body.room_id,
+      task_id: String(newId()),
+      room_id: String(body.room_id),
       priority: body.priority as CleaningTask['priority'],
       status: 'pending',
       notes: body.notes ?? null,
       cleaner_name: body.cleaner_name ?? null,
       assigned_date: now,
       finished_date: null,
-      shift_id: mockShift.shift_id,
-      assigned_by_staff_id: 1,
+      shift_id: String(mockShift.shift_id),
+      assigned_by_staff_id: '1',
     };
     cleaningTasks.push(task);
     return HttpResponse.json(task, { status: 201 });
   }),
 
   http.get(`${API}/cleaning-tasks/:task_id`, ({ params }) => {
-    const task = cleaningTasks.find((t) => t.task_id === Number(params.task_id));
+    const task = cleaningTasks.find((t) => t.task_id === String(params.task_id));
     if (!task) return errorResponse('NOT_FOUND', 'Task not found.', 404);
     return HttpResponse.json(task);
   }),
@@ -452,7 +476,7 @@ const writeHandlers = [
       return errorResponse('VALIDATION_ERROR', 'Invalid update.', 400);
     }
 
-    const task = cleaningTasks.find((t) => t.task_id === Number(params.task_id));
+    const task = cleaningTasks.find((t) => t.task_id === String(params.task_id));
     if (!task) return errorResponse('NOT_FOUND', 'Task not found.', 404);
 
     if (body.cleaner_name !== undefined) task.cleaner_name = body.cleaner_name;
@@ -496,16 +520,16 @@ const writeHandlers = [
     }
 
     const issue: MaintenanceIssue = {
-      issue_id: newId(),
-      room_id: body.room_id,
+      issue_id: String(newId()),
+      room_id: String(body.room_id),
       problem: body.problem,
       priority: body.priority as MaintenanceIssue['priority'],
       status: 'open',
       notes: body.notes ?? null,
       created_date: now,
       resolved_date: null,
-      shift_id: mockShift.shift_id,
-      staff_id: 1,
+      shift_id: String(mockShift.shift_id),
+      staff_id: '1',
     };
     maintenanceIssues.push(issue);
     return HttpResponse.json(issue, { status: 201 });
@@ -513,7 +537,7 @@ const writeHandlers = [
 
   http.get(`${API}/maintenance-issues/:issue_id`, ({ params }) => {
     const issue = maintenanceIssues.find(
-      (i) => i.issue_id === Number(params.issue_id),
+      (i) => i.issue_id === String(params.issue_id),
     );
     if (!issue) return errorResponse('NOT_FOUND', 'Issue not found.', 404);
     return HttpResponse.json(issue);
@@ -539,7 +563,7 @@ const writeHandlers = [
     }
 
     const issue = maintenanceIssues.find(
-      (i) => i.issue_id === Number(params.issue_id),
+      (i) => i.issue_id === String(params.issue_id),
     );
     if (!issue) return errorResponse('NOT_FOUND', 'Issue not found.', 404);
 
@@ -564,7 +588,7 @@ const writeHandlers = [
 
   // ---- المدفوعات ----
   http.get(`${API}/reservations/:reservation_id/payments`, ({ params }) => {
-    const id = Number(params.reservation_id);
+    const id = String(params.reservation_id);
     const totals = reservationTotals(id);
     if (!totals) return errorResponse('NOT_FOUND', 'Reservation not found.', 404);
     return HttpResponse.json({
@@ -576,11 +600,11 @@ const writeHandlers = [
   http.get(`${API}/payments/room-balance/:room_id`, ({ params }) => {
     const roomParam = String(params.room_id);
     const room = rooms.find((r) => String(r.room_id) === roomParam);
-    const totals = reservationTotals(55);
+    const totals = reservationTotals('55');
     return HttpResponse.json({
       reservation_id: '55',
-      room_id: String(room?.room_id ?? '102'),
-      room_number: String(room?.room_id ?? '102'),
+      room_id: String(room?.room_id ?? '104'),
+      room_number: room?.room_number ?? '104',
       guest_name: 'محمود حسن',
       ...(totals || { total_amount: 4500, paid_amount: 1500, remaining_amount: 3000 }),
     });
@@ -629,7 +653,7 @@ const writeHandlers = [
         400,
       );
     }
-    const resId = body.reservation_id ?? 55;
+    const resId = String(body.reservation_id ?? 55);
     const totals = reservationTotals(resId);
     if (!totals) return errorResponse('NOT_FOUND', 'Reservation not found.', 404);
 
@@ -651,12 +675,12 @@ const writeHandlers = [
       );
     }
 
-    const resolvedResId = body.reservation_id ?? 55;
+    const resolvedResId = String(body.reservation_id ?? 55);
     const payment: Payment = {
-      payment_id: newId(),
+      payment_id: String(newId()),
       reservation_id: resolvedResId,
-      staff_id: 1,
-      shift_id: mockShift.shift_id,
+      staff_id: '1',
+      shift_id: String(mockShift.shift_id),
       amount: body.amount,
       payment_method: body.payment_method as Payment['payment_method'],
       notes: body.notes ?? null,
@@ -678,6 +702,8 @@ const writeHandlers = [
 ];
 
 export const handlers = [
+  ...managerDashboardHandlers,
+  ...managerRoomsHandlers,
   ...managerAuthHandlers,
   ...subManagerAuthHandlers,
   ...subManagerDashboardHandlers,
@@ -774,7 +800,7 @@ export const handlers = [
       return (
         (!status || task.status === status) &&
         (!priority || task.priority === priority) &&
-        (!roomId || task.room_id === Number(roomId))
+        (!roomId || task.room_id === roomId)
       );
     });
 
@@ -791,7 +817,7 @@ export const handlers = [
       return (
         (!status || issue.status === status) &&
         (!priority || issue.priority === priority) &&
-        (!roomId || issue.room_id === Number(roomId))
+        (!roomId || issue.room_id === roomId)
       );
     });
 
@@ -826,9 +852,13 @@ export const handlers = [
     return HttpResponse.json({
       shift: { ...mockShift, shift_notes: shiftNotes },
       payments: paymentTotals(),
+      // Same split as the handover PDF: reservation 55 (room 104) was checked in during an earlier shift,
+      // so its payments count as "debts" (المديونية); the rest is this shift's revenue.
+      revenue: paymentTotals(payments.filter((p) => p.reservation_id !== DEBT_RESERVATION_ID)),
+      collections_total: paymentTotals(payments.filter((p) => p.reservation_id === DEBT_RESERVATION_ID)).total,
       check_ins: 1,
       check_outs: 0,
-      rooms_handled: [101, 102, 103],
+      rooms_handled: [101, 104, 207],
       cleaning_tasks: [...cleaningTasks],
       maintenance_issues: [...maintenanceIssues],
       pending: {

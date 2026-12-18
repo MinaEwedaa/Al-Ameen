@@ -49,6 +49,11 @@ const reservationSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    early_fee_type: {
+      type: String,
+      enum: ['none', 'half', 'full'],
+      default: null, // null = old reservation (legacy: one half-day extra)
+    },
     total_amount: {
       type: Number,
       required: true,

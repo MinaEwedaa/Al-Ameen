@@ -10,6 +10,8 @@ const toneByStatus: Record<RoomStatus, 'success' | 'warning' | 'info' | 'neutral
   reserved: 'warning',
   cleaning: 'info',
   maintenance: 'warning',
+  under_renovation: 'neutral',
+  storage: 'neutral',
 };
 
 export function RoomStatusBadge({ status, language }: { status: RoomStatus; language: Language }) {

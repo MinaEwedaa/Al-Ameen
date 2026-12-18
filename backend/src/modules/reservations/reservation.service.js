@@ -8,15 +8,19 @@ const {
   CleaningTask,
   Payment,
 } = require('../../db/models');
+const { createGuest } = require('../guests/guest.service');
+const { createPayment } = require('../payments/payment.service');
+const { withSession } = require('../../utils/transaction');
 const { E } = require('../../utils/errors');
 const { isObjectId } = require('../../utils/ids');
-const { cairoDate, stayDay, noonCairo, nightsBetween, stayDays } = require('../../utils/time');
+const { cairoDate, stayDay, noonCairo, nightsBetween, stayDays ,earlyArrivalTier} = require('../../utils/time');
 const { toEgp } = require('../../utils/money');
 const { audit } = require('../audit/audit.service');
 const { AUDIT } = require('../audit/audit.actions');
 const { computeTotal } = require('./reservation.calc');
 const { toReservationDto, toReservationDetailDto } = require('./reservation.dto');
 const { paginate } = require('../../utils/paginate');
+const { OUT_OF_SERVICE } = require('../rooms/room.constants');
 
 const isDuplicateKey = (err) => err && err.code === 11000;
 
@@ -27,12 +31,13 @@ function toCairoDay(value, field) {
   return cairoDate(d);
 }
 
-async function createReservation({ guest_id, room_id, check_in, check_out, staff, ip, now }) {
+async function createReservation({ guest_id, room_id, check_in, check_out, early_arrival = false, staff, ip, now, session: externalSession }) {  const readSession = externalSession || null;
+
   // a. الضيف والغرفة لازم يكونوا موجودين
-  if (!isObjectId(guest_id) || !(await Guest.exists({ _id: guest_id }))) {
+  if (!isObjectId(guest_id) || !(await Guest.exists({ _id: guest_id }).session(readSession))) {
     throw E.notFound('Guest not found');
   }
-  const room = isObjectId(room_id) ? await Room.findById(room_id).lean() : null;
+  const room = isObjectId(room_id) ? await Room.findById(room_id).session(readSession).lean() : null;
   if (!room) throw E.notFound('Room not found');
 
   // b. الأيام والليالي (بتوقيت القاهرة)
@@ -45,6 +50,9 @@ async function createReservation({ guest_id, room_id, check_in, check_out, staff
   // c. الغرفة في الصيانة
   if (room.status === 'maintenance') {
     throw E.conflict('Room is under maintenance');
+  }
+  if (OUT_OF_SERVICE.includes(room.status)) {
+    throw E.conflict('Room is not available');
   }
 
   // d. الوقت المخزّن دايمًا 12:00 ظهرًا بتوقيت القاهرة
@@ -61,18 +69,17 @@ async function createReservation({ guest_id, room_id, check_in, check_out, staff
     price_per_night_snapshot: room.price_per_night,
     half_day_price_snapshot: room.half_day_price,
     half_day_extensions: 0,
-    early_arrival: false,
+         early_arrival: early_arrival === true,
+    early_fee_type: early_arrival === true ? earlyArrivalTier(now, check_in_at) : 'none',
     paid_cache: 0,
   };
   fields.total_amount = computeTotal(fields);
 
   // e. كله جوه transaction واحدة
   let reservation;
-  const session = await mongoose.startSession();
   try {
-    await session.withTransaction(async () => {
+    reservation = await withSession(externalSession, async (session) => {
       const [created] = await Reservation.create([fields], { session });
-      reservation = created;
 
       await RoomNight.insertMany(
         stayDays(inDay, nights).map((day) => ({
@@ -94,13 +101,13 @@ async function createReservation({ guest_id, room_id, check_in, check_out, staff
         },
         { session }
       );
+
+      return created;
     });
   } catch (err) {
     // f. الـ unique index على RoomNight منع الحجز المزدوج
     if (isDuplicateKey(err)) throw E.conflict('Room is already booked for these dates');
     throw err;
-  } finally {
-    await session.endSession();
   }
 
   return toReservationDto(reservation.toObject());
@@ -143,6 +150,79 @@ async function resolveReservationForCheckIn(identifier, now = new Date()) {
   throw E.notFound('Reservation not found');
 }
 
+function resolveArrival(reservation, early_arrival, now) {
+  const cNow = cairoDate(now);
+  const cCheckIn = cairoDate(reservation.check_in_at);
+
+  if (now >= reservation.check_in_at) {
+    if (early_arrival === true) {
+      throw E.conflict('Arrival is not early; do not send early_arrival: true');
+    }
+    return false;
+  }
+  if (cNow === cCheckIn) {
+    if (!early_arrival) {
+      throw E.conflict('Guest arrived before scheduled time. Confirm early arrival to proceed.');
+    }
+    return true;
+  }
+  throw E.conflict('Too early: change the reservation dates first');
+}
+
+async function applyCheckIn({ reservation, room, isEarly, earlyFeeType, newTotal, staff, shift, now, ip }, session) {  const resUpd = await Reservation.updateOne(
+    { _id: reservation._id, status: 'confirmed' },
+    {
+      status: 'checked_in',
+      check_in_staff_id: staff._id,
+      check_in_shift_id: shift._id,
+      early_arrival: isEarly,
+      early_fee_type: earlyFeeType,
+      total_amount: newTotal,
+    },
+    { session }
+  );
+  if (resUpd.modifiedCount !== 1) {
+    throw E.conflict('Reservation is no longer confirmed');
+  }
+
+  const roomUpd = await Room.updateOne(
+    { _id: room._id, status: 'available' },
+    { status: 'occupied' },
+    { session }
+  );
+  if (roomUpd.modifiedCount !== 1) {
+    throw E.conflict('Room is no longer available');
+  }
+
+  await RoomStatusHistory.create(
+    [
+      {
+        room_id: room._id,
+        shift_id: shift._id,
+        staff_id: staff._id,
+        status: 'occupied',
+        notes: isEarly ? 'Early check-in' : 'Check-in',
+        changed_at: now,
+      },
+    ],
+    { session }
+  );
+
+  await audit(
+    {
+      action: AUDIT.CHECK_IN,
+      actorStaffId: staff._id,
+      entity: 'Reservation',
+      entityId: String(reservation._id),
+      details: { room_id: String(room._id), early_arrival: isEarly },
+      ip,
+    },
+    { session }
+  );
+
+  return Reservation.findById(reservation._id).session(session);
+}
+
 async function checkIn({ reservation_id, early_arrival, staff, shift, ip, now }) {
   const reservation = await resolveReservationForCheckIn(reservation_id, now);
 
@@ -156,30 +236,13 @@ async function checkIn({ reservation_id, early_arrival, staff, shift, ip, now })
     throw E.conflict(`Room is not available (current status: ${room.status}). Finish cleaning first.`);
   }
 
-  const cNow = cairoDate(now);
-  const cCheckIn = cairoDate(reservation.check_in_at);
-
-  let isEarly = false;
-  if (now >= reservation.check_in_at) {
-    if (early_arrival === true) {
-      throw E.conflict('Arrival is not early; do not send early_arrival: true');
-    }
-    isEarly = false;
-  } else {
-    // now < check_in_at
-    if (cNow === cCheckIn) {
-      if (!early_arrival) {
-        throw E.conflict('Guest arrived before scheduled time. Confirm early arrival to proceed.');
-      }
-      isEarly = true;
-    } else {
-      throw E.conflict('Too early: change the reservation dates first');
-    }
-  }
+  const isEarly = resolveArrival(reservation, early_arrival, now);
+  const earlyFeeType = isEarly ? earlyArrivalTier(now, reservation.check_in_at) : 'none';
 
   const newTotal = computeTotal({
     ...reservation.toObject(),
     early_arrival: isEarly,
+    early_fee_type: earlyFeeType,
   });
 
   if ((reservation.paid_cache || 0) <= 0) {
@@ -190,57 +253,10 @@ async function checkIn({ reservation_id, early_arrival, staff, shift, ip, now })
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      const resUpd = await Reservation.updateOne(
-        { _id: reservation._id, status: 'confirmed' },
-        {
-          status: 'checked_in',
-          check_in_staff_id: staff._id,
-          check_in_shift_id: shift._id,
-          early_arrival: isEarly,
-          total_amount: newTotal,
-        },
-        { session }
+      updatedReservation = await applyCheckIn(
+        { reservation, room, isEarly, earlyFeeType, newTotal, staff, shift, now, ip },
+        session
       );
-      if (resUpd.modifiedCount !== 1) {
-        throw E.conflict('Reservation is no longer confirmed');
-      }
-
-      const roomUpd = await Room.updateOne(
-        { _id: room._id, status: 'available' },
-        { status: 'occupied' },
-        { session }
-      );
-      if (roomUpd.modifiedCount !== 1) {
-        throw E.conflict('Room is no longer available');
-      }
-
-      await RoomStatusHistory.create(
-        [
-          {
-            room_id: room._id,
-            shift_id: shift._id,
-            staff_id: staff._id,
-            status: 'occupied',
-            notes: isEarly ? 'Early check-in' : 'Check-in',
-            changed_at: now,
-          },
-        ],
-        { session }
-      );
-
-      await audit(
-        {
-          action: AUDIT.CHECK_IN,
-          actorStaffId: staff._id,
-          entity: 'Reservation',
-          entityId: String(reservation._id),
-          details: { room_id: String(room._id), early_arrival: isEarly },
-          ip,
-        },
-        { session }
-      );
-
-      updatedReservation = await Reservation.findById(reservation._id).session(session);
     });
   } finally {
     await session.endSession();
@@ -248,7 +264,72 @@ async function checkIn({ reservation_id, early_arrival, staff, shift, ip, now })
 
   return toReservationDto(updatedReservation.toObject());
 }
+// Instant walk-in stay: guest (if new) + reservation + first payment + check-in, all in ONE transaction.
+async function createWalkInReservation({
+  guest_id, new_guest, room_id, check_in, check_out, early_arrival, payment,
+  staff, shift, ip, now, idempotencyKey,
+}) {
+  if (Boolean(guest_id) === Boolean(new_guest)) {
+    throw E.validation('Send exactly one of guest_id or new_guest');
+  }
+  if (!payment) throw E.validation('payment is required');
 
+  const reservationId = await withSession(null, async (session) => {
+    // 1. the room must exist and be available right now
+    const room = isObjectId(room_id) ? await Room.findById(room_id).session(session).lean() : null;
+    if (!room) throw E.notFound('Room not found');
+    if (room.status !== 'available') {
+      throw E.conflict(`Room is not available (current status: ${room.status}).`);
+    }
+
+    // 2. guest: use the existing one or create a new one inside the same transaction
+    let guestId = guest_id;
+    if (new_guest) {
+      const guest = await createGuest(new_guest, staff._id, ip, { session });
+      guestId = guest.guest_id;
+    }
+
+    // 3. reservation (the early-arrival fee is already inside total_amount)
+    const created = await createReservation({
+      guest_id: guestId,
+      room_id,
+      check_in,
+      check_out,
+      early_arrival: early_arrival === true,
+      staff,
+      ip,
+      now,
+      session,
+    });
+
+    // 4. arrival rules: same function the normal check-in uses
+    const reservation = await Reservation.findById(created.reservation_id).session(session);
+    const isEarly = resolveArrival(reservation, early_arrival, now);
+    const earlyFeeType = isEarly ? earlyArrivalTier(now, reservation.check_in_at) : 'none';
+    const newTotal = computeTotal({ ...reservation.toObject(), early_arrival: isEarly, early_fee_type: earlyFeeType });
+
+    // 5. first payment (rejects an amount above the remaining amount)
+    await createPayment({
+      reservation_id: created.reservation_id,
+      amount: payment.amount,
+      payment_method: payment.payment_method,
+      notes: payment.notes,
+      staff,
+      shift,
+      ip,
+      now,
+      idempotencyKey,
+      session,
+    });
+
+    // 6. check-in: reservation -> checked_in, room -> occupied, history + audit
+    await applyCheckIn({ reservation, room, isEarly, earlyFeeType, newTotal, staff, shift, now, ip }, session);
+    return created.reservation_id;
+  });
+
+  // read the final result after the transaction is committed
+  return getReservation({ reservation_id: reservationId, now });
+}
 async function resolveReservationForActiveStay(identifier) {
   if (isObjectId(identifier)) {
     const r = await Reservation.findById(identifier);
@@ -341,7 +422,7 @@ async function checkOut({ reservation_id, staff, shift, ip, now }) {
         {
           _id: reservation._id,
           status: 'checked_in',
-          $expr: { $lte: ['$total_amount', '$paid_cache'] },
+         $expr: mongoose.trusted({ $lte: ['$total_amount', '$paid_cache'] }),
         },
         {
           status: 'checked_out',
@@ -371,6 +452,12 @@ async function checkOut({ reservation_id, staff, shift, ip, now }) {
       if (roomUpd.modifiedCount !== 1) {
         throw E.conflict('Room is not occupied');
       }
+
+      const today = stayDay(now);
+      await RoomNight.deleteMany(
+        { reservation_id: reservation._id, day: mongoose.trusted({ $gte: today }) },
+        { session }
+      );
 
       await RoomStatusHistory.create(
         [
@@ -500,14 +587,16 @@ async function listReservations({
     }
     filter.room_id = targetRoomId;
   }
+  
   if (check_in_from || check_in_to) {
-    filter.check_in_at = {};
+    const range = {};
     if (check_in_from) {
-      filter.check_in_at.$gte = new Date(check_in_from);
+      range.$gte = new Date(check_in_from);
     }
     if (check_in_to) {
-      filter.check_in_at.$lte = new Date(check_in_to);
+      range.$lte = new Date(check_in_to);
     }
+    filter.check_in_at = mongoose.trusted(range);
   }
 
   return paginate(
@@ -530,4 +619,7 @@ module.exports = {
   getReservation,
   listReservations,
   resolveReservationByIdentifier,
+  resolveArrival,
+  applyCheckIn,
+createWalkInReservation,
 };

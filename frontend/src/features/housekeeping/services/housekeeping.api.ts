@@ -29,5 +29,8 @@ export async function getRoomNumbers(): Promise<string[]> {
   const response = await request<Paginated<RoomRef>>('/rooms', {
     params: { page: 1, limit: HK_FETCH_LIMIT },
   });
-  return response.data.map((room) => String(room.room_number || room.room_id));
+  // A storage room is not a guest room, so it is not offered here
+  return response.data
+    .filter((room) => room.status !== 'storage')
+    .map((room) => String(room.room_number || room.room_id));
 }

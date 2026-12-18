@@ -234,7 +234,7 @@ export function LoginPage() {
         )}
 
         {showForgotModal && (
-          <div className="ui-drawer-backdrop" onClick={() => setShowForgotModal(false)}>
+          <div className="ui-drawer-backdrop" onClick={() => { if (!forgotLoading) setShowForgotModal(false); }}>
             <div className="ui-dialog figma-dialog" onClick={(event) => event.stopPropagation()}>
               <h2>{t('forgotPasswordTitle')}</h2>
               {!forgotSent ? (
@@ -249,6 +249,7 @@ export function LoginPage() {
                       setForgotUsername(event.target.value);
                       if (forgotError) setForgotError(null);
                     }}
+                    aria-label={t('forgotPasswordUsernamePlaceholder')}
                     placeholder={t('forgotPasswordUsernamePlaceholder')}
                     disabled={forgotLoading}
                     required

@@ -1,18 +1,18 @@
-
 import { useEffect, useState } from 'react';
-import { BedDouble } from 'lucide-react';
+import { BedDouble, UserPlus } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Drawer } from '../../../components/ui/Drawer';
 import { Select } from '../../../components/ui/Select';
 import { Timeline } from '../../../components/common/Timeline';
 import type { Language } from '../../../core/i18n';
 import { getTranslation } from '../../../core/i18n';
-import { formatDate, formatRelativeTime } from '../../../utils/date';
+import { formatRelativeTime } from '../../../utils/date';
 import { formatNumber } from '../../../utils/format';
 import { ROOM_STATUS_TRANSITIONS } from '../constants/roomOptions';
 import type { Room, RoomStatus } from '../types/room.types';
-import { getRoomGuestName } from '../utils/roomDisplay';
 import { RoomStatusBadge } from './RoomStatusBadge';
+import { RoomExtrasSections } from './RoomExtrasSections';
+import { CurrentStaySection } from './CurrentStaySection';
 import './RoomDetailsDrawer.css';
 
 interface RoomDetailsDrawerProps {
@@ -20,6 +20,7 @@ interface RoomDetailsDrawerProps {
   language: Language;
   onClose: () => void;
   onSave: (status: RoomStatus, notes: string) => void;
+  onWalkIn: (room: Room) => void;
   isSaving: boolean;
 }
 
@@ -28,25 +29,33 @@ export function RoomDetailsDrawer({
   language,
   onClose,
   onSave,
+  onWalkIn,
   isSaving,
 }: RoomDetailsDrawerProps) {
   const [draftStatus, setDraftStatus] = useState<RoomStatus | undefined>(room?.status);
   const [draftNotes, setDraftNotes] = useState('');
-  const [showStatusSelect, setShowStatusSelect] = useState(false);
   const t = (key: string) => getTranslation(language, key);
 
   useEffect(() => {
     setDraftStatus(room?.status);
     setDraftNotes('');
-    setShowStatusSelect(false);
   }, [language, room]);
 
   if (!room) return null;
 
   const currentStatus = draftStatus ?? room.status;
+  // e.g. "Triple · 3 guests"; storage rooms have no capacity, renovation rooms may not have one yet
+  const capacityText = room.capacity
+    ? `${t(`rooms.capacity.${room.capacity}`)} · ${t('rooms.capacity.guests').replace('{count}', formatNumber(room.capacity, language))}`
+    : room.status === 'storage' ? '—' : t('rooms.capacity.notSet');
   const allowedStatuses = ROOM_STATUS_TRANSITIONS[room.status];
   const changed = currentStatus !== room.status;
-  const statusOptions = allowedStatuses.map((status) => ({
+  // The current status is always listed first so the select can show it,
+  // then the statuses the receptionist is allowed to move to.
+  const statusOptions = [
+    room.status,
+    ...allowedStatuses.filter((status) => status !== room.status),
+  ].map((status) => ({
     value: status,
     label: t(`rooms.status.${status}`),
   }));
@@ -70,13 +79,8 @@ export function RoomDetailsDrawer({
       className="room-details-drawer"
       footer={(
         <div className="room-details-drawer__footer">
-          <Button
-            variant="secondary"
-            type="button"
-            disabled={allowedStatuses.length === 0}
-            onClick={() => setShowStatusSelect((visible) => !visible)}
-          >
-            {t('rooms.drawer.updateStatus')}
+          <Button variant="secondary" type="button" onClick={onClose}>
+            {t('rooms.drawer.cancel')}
           </Button>
           <Button
             type="button"
@@ -93,31 +97,61 @@ export function RoomDetailsDrawer({
           <BedDouble aria-hidden="true" />
         </span>
         <div>
-          <strong>{t(`rooms.type.${room.type}`)}</strong>
+          <strong>{room.type ? t(`rooms.type.${room.type}`) : t('rooms.status.storage')}</strong>
           <span>{viewDescription}</span>
         </div>
         <RoomStatusBadge status={currentStatus} language={language} />
       </section>
+
+      {room.status === 'available' && (
+        <section className="room-details-drawer__walk-in">
+          <Button
+            variant="gold"
+            type="button"
+            disabled={changed || isSaving}
+            onClick={() => onWalkIn(room)}
+          >
+            <UserPlus aria-hidden="true" />
+            {t('rooms.walkIn.title')}
+          </Button>
+          {changed && (
+            <p className="room-details-drawer__empty-log">
+              {t('rooms.walkIn.blocked')}
+            </p>
+          )}
+        </section>
+      )}
+
+      {room.status === 'occupied' && (
+        <CurrentStaySection room={room} language={language} onCheckedOut={onClose} />
+      )}
+      
+      <div className="room-details-drawer__status-select">
+        <Select
+          label={t('rooms.drawer.newStatus')}
+          value={currentStatus}
+          options={statusOptions}
+          disabled={allowedStatuses.length === 0}
+          onChange={(value) => setDraftStatus(value as RoomStatus)}
+        />
+        {allowedStatuses.length === 0 && (
+          <p className="room-details-drawer__empty-log">
+            {t('rooms.drawer.noTransitions')}
+          </p>
+        )}
+      </div>
 
       <section
         className="room-details-drawer__info-grid"
         aria-label={t('rooms.drawer.detailsEyebrow')}
       >
         <div>
-          <span>{t('rooms.drawer.guest')}</span>
-          <strong>{getRoomGuestName(room, language)}</strong>
+          <span>{t('rooms.table.roomType')}</span>
+          <strong>{room.type ? t(`rooms.type.${room.type}`) : t('rooms.status.storage')}</strong>
         </div>
         <div>
-          <span>{t('rooms.drawer.arrival')}</span>
-          <strong>
-            {room.arrivalDate
-              ? formatDate(room.arrivalDate, language)
-              : t('rooms.drawer.arrivalEmpty')}
-          </strong>
-        </div>
-        <div>
-          <span>{t('rooms.drawer.currentStatus')}</span>
-          <strong>{t(`rooms.status.${currentStatus}`)}</strong>
+          <span>{t('rooms.capacity.label')}</span>
+          <strong>{capacityText}</strong>
         </div>
         <div>
           <span>{t('rooms.drawer.lastUpdated')}</span>
@@ -125,20 +159,7 @@ export function RoomDetailsDrawer({
         </div>
       </section>
 
-      {showStatusSelect && (
-        <div className="room-details-drawer__status-select">
-          <Select
-            label={t('rooms.drawer.chooseStatus')}
-            value={allowedStatuses.includes(currentStatus) ? currentStatus : ''}
-            options={statusOptions}
-            onChange={(value) => {
-              setDraftStatus(value as RoomStatus);
-              setShowStatusSelect(false);
-            }}
-            autoOpen
-          />
-        </div>
-      )}
+      <RoomExtrasSections roomId={room.id} language={language} />
 
       <section className="room-details-drawer__section">
         <label
@@ -176,7 +197,6 @@ export function RoomDetailsDrawer({
           </p>
         )}
       </section>
-
     </Drawer>
   );
 }

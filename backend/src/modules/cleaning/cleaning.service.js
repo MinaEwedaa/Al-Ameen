@@ -5,6 +5,8 @@ const { E } = require('../../utils/errors');
 const { paginate } = require('../../utils/paginate');
 const { sanitizeText } = require('../../utils/arabic');
 const { audit } = require('../audit/audit.service');
+const { recomputeRoomStatus } = require('../rooms/room.status');
+const { OUT_OF_SERVICE } = require('../rooms/room.constants');
 const { toCleaningTaskDto } = require('./cleaning.dto');
 
 async function createCleaningTask({ room_id, priority, cleaner_name, notes, staff, shift, now, ip }) {
@@ -130,6 +132,7 @@ async function updateCleaningTask({ taskId, cleaner_name, priority, notes, statu
     throw E.conflict('Task is already done');
   }
 
+  const at = now || new Date();
   const updates = {};
   const details = {};
 
@@ -157,18 +160,53 @@ async function updateCleaningTask({ taskId, cleaner_name, priority, notes, statu
       throw E.validation('Invalid status transition');
     }
     updates.status = 'done';
-    updates.finished_at = now || new Date();
+    updates.finished_at = at;
     details.status = 'done';
-    details.finished_at = (now || new Date()).toISOString();
+    details.finished_at = at.toISOString();
   }
 
-  const res = await CleaningTask.updateOne(
-    { _id: task._id, status: 'pending' },
-    { $set: updates }
-  );
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const res = await CleaningTask.updateOne(
+        { _id: task._id, status: 'pending' },
+        { $set: updates },
+        { session }
+      );
 
-  if (res.modifiedCount !== 1) {
-    throw E.conflict('Task is already done');
+      if (res.modifiedCount !== 1) {
+        throw E.conflict('Task is already done');
+      }
+
+      await audit(
+        {
+          action: 'CLEANING_UPDATED',
+          actorStaffId: staff._id,
+          entity: 'CleaningTask',
+          entityId: task._id,
+          details: {
+            ...details,
+            shift_id: shift ? String(shift._id) : null,
+          },
+          ip,
+        },
+        { session }
+      );
+
+      if (updates.status === 'done') {
+        await recomputeRoomStatus({
+          roomId: task.room_id,
+          staff,
+          shift,
+          now: at,
+          ip,
+          session,
+          note: 'Cleaning task done',
+        });
+      }
+    });
+  } finally {
+    await session.endSession();
   }
 
   // When cleaning task is completed, transition room from cleaning (DIRTY) to available (CLEAN - pending manager inspection)
@@ -218,6 +256,7 @@ async function updateCleaningTask({ taskId, cleaner_name, priority, notes, statu
     },
     ip,
   });
+
 
   const updatedTask = await CleaningTask.findById(task._id).populate('room_id', 'room_number');
   return toCleaningTaskDto(updatedTask);

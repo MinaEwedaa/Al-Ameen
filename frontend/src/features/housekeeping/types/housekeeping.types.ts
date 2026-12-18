@@ -47,4 +47,5 @@ export interface HousekeepingFilters {
 export interface RoomRef {
   room_id: string | number;
   room_number?: string;
+  status?: string;
 }

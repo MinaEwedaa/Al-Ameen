@@ -16,13 +16,6 @@ function areTransactionsSupported() {
   return null;
 }
 
-/**
- * Runs a callback inside a MongoDB multi-document transaction.
- * If MongoDB is running in standalone mode (single node without replica set, common in local dev),
- * transactions are not supported by the engine, so it gracefully executes the callback without a transaction session.
- * @param {Function} fn - async function receiving (session)
- * @returns {Promise<*>} result of the callback
- */
 async function runInTransaction(fn) {
   if (areTransactionsSupported() === false) {
     return fn(null);
@@ -49,4 +42,18 @@ async function runInTransaction(fn) {
   }
 }
 
-module.exports = { runInTransaction };
+async function withSession(externalSession, work) {
+  if (externalSession) return work(externalSession);
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      result = await work(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
+module.exports = { runInTransaction, withSession };

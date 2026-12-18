@@ -429,10 +429,9 @@ describe('Feature 10: Cleaning Tasks and Maintenance Issues', () => {
       expect(res.body.staff_id).toBe(String(staff._id));
       expect(res.body.shift_id).toBe(String(shift.shift_id));
 
-      // Verify room remains available (reporting issue does not automatically change room status)
+           // Verify room becomes maintenance automatically (a non-occupied room with an unresolved issue)
       const roomDoc = await Room.findById(room._id);
-      expect(roomDoc.status).toBe('available');
-
+      expect(roomDoc.status).toBe('maintenance');
       // Verify audit log
       const log = await AuditLog.findOne({
         action: 'MAINTENANCE_CREATED',

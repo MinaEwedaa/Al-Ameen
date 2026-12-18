@@ -75,7 +75,8 @@
     "shiftReport": "Shift report",
     "profile": "Profile",
     "settings": "Settings",
-    "guestSurveys": "Guest surveys"
+    "guestSurveys": "Guest surveys",
+    "chatbot": "AI Assistant"
   },
   "dashboard": {
     "heroEyebrow": "GOOD MORNING",
@@ -85,40 +86,21 @@
     "overviewTitle": "Today at a glance",
     "overviewCaption": "A calm summary of everything happening at your hotel",
     "viewSummary": "View full summary",
-    "stats": {
-      "open": "Open",
-      "warning": "Warning",
+       "stats": {
       "roomsPrepared": {
-        "label": "Rooms prepared",
-        "caption": "2 more than usual"
-      },
-      "cleaning": {
-        "label": "Cleaning requests",
-        "caption": "Requests awaiting an update"
-      },
-      "maintenance": {
-        "label": "Maintenance reports",
-        "caption": "1 report needs attention"
+        "label": "Available rooms"
       },
       "revenue": {
-        "label": "Today's revenue",
-        "caption": "Total income today"
+        "label": "Today's revenue"
       },
       "checkouts": {
-        "label": "Check-outs",
-        "caption": "Departures completed so far"
+        "label": "Check-outs"
       },
       "checkins": {
-        "label": "Check-ins",
-        "caption": "Expected arrivals this shift"
-      },
-      "completed": {
-        "label": "Tasks completed",
-        "caption": "Completed during this shift"
+        "label": "Check-ins"
       },
       "pending": {
-        "label": "Pending tasks",
-        "caption": "Tasks that need follow-up"
+        "label": "Pending tasks"
       }
     },
     "revenue": {
@@ -140,26 +122,21 @@
     },
     "activity": {
       "title": "Today's activity",
-      "caption": "The latest updates during your shift",
-      "viewAll": "View all activity",
+      "caption": "The latest updates in the last 24 hours",
       "agoMinutes": "{value} min ago",
-      "items": {
-        "checkin": {
-          "title": "Guest checked in",
-          "description": "Room 204 · Ahmed Al Nuaimi"
-        },
-        "checkout": {
-          "title": "Guest checked out",
-          "description": "Room 118 · Mariam Al Qahtani"
-        },
-        "maintenance": {
-          "title": "Maintenance reported",
-          "description": "Air conditioning in room 305"
-        },
-        "cleaning": {
-          "title": "Room cleaning completed",
-          "description": "Room 412 is ready for its guest"
-        }
+      "agoHours": "{value} h ago",
+      "empty": "No activity in the last 24 hours",
+      "kinds": {
+        "payment": "Payment received",
+        "cleaningAssigned": "Cleaning task created",
+        "cleaningDone": "Cleaning task completed",
+        "maintenanceReported": "Maintenance reported",
+        "maintenanceResolved": "Maintenance resolved"
+      },
+      "methods": {
+        "cash": "Cash",
+        "instapay": "InstaPay",
+        "vodafone_cash": "Vodafone Cash"
       }
     },
     "quickActions": {
@@ -175,7 +152,9 @@
     "attention": {
       "title": "Needs your attention",
       "caption": "Priority items around the hotel",
-      "openCount": "3 open",
+      "openCount": "{value} open",
+      "empty": "Nothing needs your attention right now",
+      "cleaningTask": "Cleaning task",
       "critical": "Critical",
       "high": "High",
       "normal": "Normal",
@@ -197,16 +176,6 @@
       "maintenance": "Maintenance",
       "housekeeping": "Housekeeping"
     },
-    "pulse": {
-      "title": "Shift pulse",
-      "headline": "A smooth start to the day",
-      "message": "Most operations are on track. Keep an eye on the items that need follow-up.",
-      "revenue": "Revenue",
-      "pending": "Pending tasks",
-      "completed": "Tasks completed",
-      "arrivals": "Arrivals",
-      "openSummary": "Open shift summary"
-    },
     "empty": "No data to display right now",
     "loadError": "Could not load dashboard data"
   },
@@ -216,6 +185,7 @@
     "description": "Manage room status and guest information with ease and clarity.",
     "addActivity": "Add room activity",
     "exportButton": "Export",
+    "export": "Export",
     "stats": {
       "total": "Total rooms",
       "available": "Available",
@@ -244,7 +214,9 @@
         "reserved": "Reserved",
         "occupied": "Occupied",
         "cleaning": "Cleaning",
-        "maintenance": "Maintenance"
+        "maintenance": "Maintenance",
+        "under_renovation": "Under renovation",
+        "storage": "Storage"
       },
       "floor": {
         "1": "First",
@@ -261,7 +233,9 @@
       "occupied": "Occupied",
       "reserved": "Reserved",
       "cleaning": "Cleaning",
-      "maintenance": "Maintenance"
+      "maintenance": "Maintenance",
+      "under_renovation": "Under renovation",
+      "storage": "Storage"
     },
     "type": {
       "standard": "Standard",
@@ -310,6 +284,61 @@
       "305": "Inspect the fan",
       "312": "Late departure"
     },
+        "stay": {
+      "title": "Current stay",
+      "loading": "Loading stay details...",
+      "none": "No stay is recorded for this room",
+      "guest": "Guest",
+      "total": "Stay total",
+      "paid": "Paid",
+      "remaining": "Remaining",
+      "recordPayment": "Record payment",
+      "savePayment": "Save payment",
+      "paymentSaved": "Payment recorded",
+      "checkOut": "Check out",
+      "checkedOut": "Guest checked out",
+      "balanceBlocked": "Check-out is blocked until the balance is fully paid.",
+      "confirmTitle": "Confirm check-out",
+      "confirmMessage": "The room will move to cleaning and a cleaning task will be created.",
+      "confirmYes": "Confirm check-out"
+    },
+        "walkIn": {
+      "eyebrow": "Instant stay",
+      "blocked": "Save or undo the status change first, then register the guest.",
+      "title": "Register a new guest",
+      "guestSection": "Guest details",
+      "guestName": "Guest name",
+      "guestNamePlaceholder": "Enter the guest name",
+      "staySection": "Stay",
+      "earlyArrival": "Early arrival before 12:00 (with fee)",
+      "earlyArrivalHint": "Left off, the stay starts from yesterday at no fee. Turned on, it starts today and a half-day fee is added.",
+      "checkIn": "Check-in date",
+      "checkOut": "Check-out date",
+      "paymentSection": "First payment",
+      "methodPlaceholder": "Choose a payment method",
+      "amount": "Amount (EGP)",
+      "notes": "Notes",
+      "notesPlaceholder": "Add notes about the payment",
+      "nights": "Nights",
+      "earlyFee": "Early arrival fee",
+      "expectedTotal": "Expected total",
+      "submit": "Check in and pay",
+      "success": "Guest, payment and check-in recorded",
+      "conflict": "Could not complete the request:",
+      "discardTitle": "Discard what you typed?",
+      "discardMessage": "If you close now, the data you entered will be lost.",
+      "discardConfirm": "Discard and close",
+      "discardKeep": "Keep editing",
+      "errors": {
+        "name": "Guest name is required",
+        "phone": "Phone number is not valid (7 to 15 digits, may start with +)",
+        "idNumber": "ID number is not valid (5 to 20 letters or digits)",
+        "checkOut": "Check-out must be after check-in",
+        "method": "Choose a payment method",
+        "amount": "Enter an amount above zero (max 2 decimals)",
+        "amountHigh": "Amount is above the total ({max})"
+      }
+    },
     "drawer": {
       "detailsEyebrow": "Room details",
       "roomTitle": "Room {number}",
@@ -340,7 +369,46 @@
       "saveActivity": "Save activity",
       "cancel": "Cancel",
       "chooseRoomFirst": "Choose a room first",
-      "noTransitions": "This room's status can't be changed here"
+      "noTransitions": "This room's status can't be changed here",
+      "guestSection": "Guest details",
+      "guestPhone": "Phone",
+      "guestIdNumber": "National ID",
+      "noGuest": "No current guest",
+      "departure": "Departure date",
+      "cleaningSection": "Cleaning requests",
+      "maintenanceSection": "Maintenance log",
+      "paymentsSection": "Payments log",
+      "noCleaning": "No cleaning requests",
+      "noMaintenance": "No maintenance issues",
+      "noPayments": "No payments yet",
+      "cleanerUnassigned": "No cleaner assigned",
+      "totalAmount": "Total",
+      "paidAmount": "Paid",
+      "remainingAmount": "Remaining",
+      "extrasLoading": "Loading details…",
+      "extrasError": "Couldn't load room details",
+      "priority": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "cleaningStatus": {
+        "pending": "Not started",
+        "done": "Done"
+      },
+      "maintenanceStatus": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "resolved": "Resolved"
+      },
+      "paymentMethod": {
+        "label": "Payment method",
+        "cash": "Cash",
+        "instapay": "InstaPay",
+        "vodafone_cash": "Vodafone Cash"
+      }
+      
     },
     "validation": {
       "roomRequired": "Choose a room",
@@ -349,7 +417,6 @@
     },
     "toast": {
       "roomSaved": "Room changes saved",
-      "activitySaved": "Room activity added",
       "exported": "Exported {count} rooms",
       "noExportRows": "There are no rooms to export"
     },
@@ -391,6 +458,27 @@
       "arrival": "Arrival date",
       "notes": "Description",
       "updatedAt": "Last updated"
+    },
+    "heroDescription": "Pick any room and update its details right from one quick board.",
+    "gridTitle": "All hotel rooms",
+    "gridSubtitle": "{count} rooms in one grid · click to update live",
+    "card": {
+      "room": "Room",
+      "outOfService": "Out of service"
+    },
+    "floorHeading": {
+      "1": "First floor",
+      "2": "Second floor",
+      "3": "Third floor"
+    },
+    "capacity": {
+      "label": "Capacity",
+      "1": "Single",
+      "2": "Double",
+      "3": "Triple",
+      "4": "Quad",
+      "guests": "{count} guests",
+      "notSet": "Not set yet"
     }
   },
   "save": "Save Changes",
@@ -423,10 +511,10 @@
   "forgotPassword": "Forgot Password?",
   "forgotPasswordSend": "Submit to Manager",
   "forgotPasswordTitle": "Reset Password",
-  "forgotPasswordDesc": "Enter your username to submit a password reset request to the manager",
+  "forgotPasswordDesc": "Enter your staff username to request a reset. Submitting disables your current password immediately and signs you out.",
   "forgotPasswordSuccess": "Password reset request submitted successfully to the manager. Please visit your manager to receive your new password offline.",
-  "forgotPasswordUsernamePlaceholder": "Username",
   "forgotPasswordRequired": "Please enter your username",
+  "forgotPasswordUsernamePlaceholder": "Username",
   "noAccountYet": "Don't have an account?",
   "alreadyHaveAccount": "Already have an account?",
   "showPassword": "Show password",
@@ -532,8 +620,6 @@
   "notesLabel": "Notes",
   "colRoom": "Room",
   "colActions": "Actions",
-  "followStatus": "Follow status",
-  "viewLog": "View log",
   "updateStatus": "Update status",
   "selectRoom": "Select room",
   "selectPriority": "Select priority",
@@ -691,6 +777,13 @@
   "hkCleaner": "Cleaner",
   "hkCleanerPh": "Cleaner name (optional)",
   "hkErrCleanerTooLong": "The name must be {max} characters or fewer",
+  "hkAssignCleaner": "Assign cleaner",
+"hkCleanerNamePh": "Cleaner name",
+"hkSaveCleaner": "Save name",
+"hkToastCleanerSaved": "Cleaner name saved",
+"hkChangePriority": "Change priority",
+"hkSavePriority": "Save priority",
+"hkToastPrioritySaved": "Task priority updated",
   "hkMarkDone": "Mark as cleaned",
   "hkConfirmDone": "Confirm task completed",
   "hkSearchRoomCleaner": "Search by room or cleaner name",
@@ -834,6 +927,71 @@
         "amount": "Enter an amount greater than zero",
         "amountTooHigh": "Amount is more than the remaining balance ({amount})",
         "method": "Choose a payment method"
+      },
+      "total": "Total",
+      "paid": "Paid",
+      "payRemaining": "Pay remaining"
+    },
+    "addIncome": "Add income",
+    "addExpense": "Add expense",
+    "ledger": {
+      "title": "Shift financial log",
+      "description": "Track the current shift income, expenses and net balance.",
+      "income": "Shift income",
+      "expenses": "Shift expenses",
+      "net": "Shift net",
+      "incomeHint": "Total recorded payments",
+      "expensesHint": "Total recorded expenses",
+      "netHint": "Income minus expenses"
+    },
+    "tabs": {
+      "label": "Log type",
+      "income": "Income",
+      "expenses": "Expenses"
+    },
+    "expenses": {
+      "title": "Shift expenses",
+      "subtitle": "Expenses recorded in the current shift",
+      "count": "{count} expenses",
+      "empty": "No expenses",
+      "emptyDesc": "No expense has been recorded in this shift yet.",
+      "loading": "Loading expenses",
+      "loadError": "Could not load expenses",
+      "columns": {
+        "category": "Category",
+        "amount": "Amount",
+        "time": "Time",
+        "notes": "Notes"
+      },
+      "categories": {
+        "electricity": "Electricity",
+        "water": "Water",
+        "maintenance_supplies": "Maintenance supplies",
+        "cleaning_supplies": "Cleaning supplies",
+        "internet": "Internet",
+        "emergency": "Emergency",
+        "other": "Other"
+      }
+    },
+    "expenseForm": {
+      "eyebrow": "New transaction",
+      "title": "Add expense",
+      "close": "Close",
+      "category": "Category",
+      "categoryPlaceholder": "Select a category",
+      "amount": "Amount",
+      "amountPlaceholder": "0 EGP",
+      "time": "Recorded at",
+      "timeNow": "Current time · {time}",
+      "notes": "Notes",
+      "notesPlaceholder": "Add notes about the expense",
+      "info": "The date and staff member are recorded automatically, and the expense is deducted from the shift net.",
+      "submit": "Add expense",
+      "cancel": "Cancel",
+      "success": "Expense recorded — {amount}",
+      "errors": {
+        "category": "Select a category",
+        "amount": "Enter an amount greater than zero"
       }
     }
   },
@@ -846,6 +1004,18 @@
     "submit": "Send handover",
     "submitting": "Sending...",
     "submitted": "Handover sent",
+        "logoutWarnTitle": "The shift has not been handed over",
+    "logoutWarnDesc": "If you log out now, the shift stays open with no handover and no report. Do you want to log out?",
+    "logoutWarnConfirm": "Log out",
+    "logoutWarnStay": "Stay",
+        "exportHint": "The report will be created and downloaded automatically after the handover.",
+    "confirmAck": "I understand this is a final handover and I won't be able to edit the records afterwards.",
+    "reportTitle": "Shift report",
+    "reportDesc": "Download the report now, you will not be able to open this shift again.",
+    "reportPending": "Report not downloaded yet",
+    "reportDone": "Report downloaded ✓",
+    "reportDownload": "Download report",
+    "reportDownloadAgain": "Download again",
     "loading": "Loading shift summary...",
     "noShift": "No active shift",
     "noShiftDesc": "Shift details will appear here once the shift starts.",
@@ -892,7 +1062,9 @@
       "total": "Total revenue",
       "cash": "Cash",
       "instapay": "InstaPay",
-      "vodafone": "Vodafone Cash"
+      "vodafone": "Vodafone Cash",
+      "debts": "Total debts collected",
+      "debtsHint": "Payments on stays from earlier shifts"
     },
     "timeline": {
       "title": "Shift timeline",
@@ -922,10 +1094,14 @@
     },
     "confirm": {
       "title": "End the shift?",
-      "description": "Are you sure you want to send today's handover report? You won't be able to edit the records after sending.",
+      "description": "Are you sure you want to hand over the shift? The report will download automatically.",
       "confirm": "Confirm and send",
       "cancel": "Cancel"
-    }
+    },
+    "success": "Shift handed over successfully",
+    "reportFailed": "The shift was handed over but the report could not be created. Please contact the manager.",
+    "downloadFailed": "Could not download the report. Click \"Download report\" to try again.",
+    "reportDescDone": "The report was downloaded automatically and is in your Downloads folder. You can download it again before leaving this page."
   },
   "reportPage": {
     "eyebrow": "Official report · AL AMIN HOTEL",
@@ -3423,6 +3599,74 @@
         "ar": "Arabic",
         "en": "English"
       }
+    }
+  },
+  "chatbot": {
+    "eyebrow": "Shift assistance",
+    "title": "Smart reception assistant",
+    "description": "Quick answers and operational guidance for daily front-desk tasks, based on the real hotel data.",
+    "newChat": "New chat",
+    "export": "Export",
+    "exportLabels": {
+      "user": "Me",
+      "assistant": "Assistant",
+      "error": "Error"
+    },
+    "stats": {
+      "label": "Shift summary",
+      "available": "Available rooms",
+      "occupied": "Occupied rooms",
+      "cleaning": "Cleaning requests",
+      "maintenance": "Maintenance requests",
+      "payments": "Payments today",
+      "departures": "Departures today",
+      "arrivals": "Arrivals today"
+    },
+    "tips": {
+      "title": "Quick suggestions",
+      "subtitle": "Suggested operational alerts for this shift",
+      "count": "{count} suggestions",
+      "empty": "No alerts right now.",
+      "available": "Rooms ready for check-in: {count}",
+      "cleaning": "Cleaning requests waiting: {count}",
+      "maintenance": "Open maintenance issues: {count}",
+      "departures": "Expected departures today: {count}",
+      "arrivals": "Expected arrivals today: {count}"
+    },
+    "questions": {
+      "ready": "Which rooms are ready for new guests?",
+      "occupied": "Which rooms are occupied now?",
+      "cleaning": "Which rooms need cleaning?",
+      "maintenance": "Which rooms are under maintenance?",
+      "maintenanceOpen": "What are the open maintenance issues?",
+      "departures": "Who is departing today?",
+      "arrivals": "Who is arriving today?",
+      "revenue": "What is today's revenue?",
+      "surveys": "Summarize the guest surveys from the last 24 hours"
+    },
+    "side": {
+      "title": "Recent conversations",
+      "subtitle": "Operational help during today's shift",
+      "mine": "Your latest questions",
+      "noQuestions": "You haven't asked anything yet.",
+      "today": "Today's suggestions",
+      "saved": "Your saved conversations",
+      "noSaved": "No saved conversations yet.",
+      "questionsCount": "{count} questions"
+    },
+    "chat": {
+      "title": "Reception assistant",
+      "ready": "Ready to help during your shift",
+      "empty": "Type your question or pick one of the suggested questions.",
+      "thinking": "Thinking...",
+      "placeholder": "Type your question or ask for operational help...",
+      "send": "Send"
+    },
+    "errors": {
+      "rateLimit": "Too many questions in a short time. Wait a minute and try again.",
+      "unavailable": "The AI assistant is not available right now. Try again shortly.",
+      "generic": "Something unexpected happened. Please try again.",
+      "noAnswer": "I couldn't get an answer."
     }
   },
   "guestSurveys": {

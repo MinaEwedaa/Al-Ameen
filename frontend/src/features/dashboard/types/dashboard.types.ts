@@ -14,12 +14,10 @@ export type DashboardIconKey =
 export interface DashboardStat {
   id: string;
   labelKey: string;
-  captionKey: string;
   value: number;
   format: 'number' | 'currency';
   icon: DashboardIconKey;
   tone: 'green' | 'gold';
-  marker: 'open' | 'warning';
 }
 
 export interface RevenuePoint {
@@ -29,9 +27,11 @@ export interface RevenuePoint {
 
 export interface DashboardActivityItem {
   id: string;
-  titleKey: string;
-  descriptionKey: string;
-  timeMinutesAgo: number;
+  kind: 'payment' | 'cleaningAssigned' | 'cleaningDone' | 'maintenanceReported' | 'maintenanceResolved';
+  roomNumber?: string;
+  amount?: number;
+  method?: string;
+  at: string;
   icon: DashboardIconKey;
   tone: 'green' | 'gold';
 }
@@ -61,6 +61,7 @@ export interface DashboardSummary {
   stats: DashboardStat[];
   activity: DashboardActivityItem[];
   needsAttention: NeedsAttentionItem[];
+  attentionOpenCount: number;
   quickActions: DashboardQuickAction[];
   shift: {
     progressPercent: number;

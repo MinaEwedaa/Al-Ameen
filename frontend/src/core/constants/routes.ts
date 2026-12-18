@@ -8,6 +8,7 @@ export const ROUTES = {
   shiftHandover: '/shift-handover',
   shiftReport: '/shift-report',
   guestSurveys: '/guest-surveys',
+  chatbot: '/chatbot',
   profile: '/profile',
   settings: '/settings',
 

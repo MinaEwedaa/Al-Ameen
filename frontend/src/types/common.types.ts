@@ -17,6 +17,8 @@ export type RoomStatus =
   | 'reserved'
   | 'occupied'
   | 'cleaning'
-  | 'maintenance';
+  | 'maintenance'
+  | 'under_renovation'
+  | 'storage';
 export type CleaningTaskStatus = 'pending' | 'done';
 export type MaintenanceIssueStatus = 'open' | 'in_progress' | 'resolved';

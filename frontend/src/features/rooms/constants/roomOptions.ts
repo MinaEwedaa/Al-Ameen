@@ -18,6 +18,8 @@ export const ROOM_STATUS_OPTIONS: RoomOption<RoomStatus | ''>[] = [
   { value: 'occupied', labelKey: 'rooms.options.status.occupied' },
   { value: 'cleaning', labelKey: 'rooms.options.status.cleaning' },
   { value: 'maintenance', labelKey: 'rooms.options.status.maintenance' },
+  { value: 'under_renovation', labelKey: 'rooms.options.status.under_renovation' },
+  { value: 'storage', labelKey: 'rooms.options.status.storage' },
 ];
 
 export const ROOM_STATUS_TRANSITIONS: Record<RoomStatus, readonly RoomStatus[]> = {
@@ -26,6 +28,9 @@ export const ROOM_STATUS_TRANSITIONS: Record<RoomStatus, readonly RoomStatus[]> 
   maintenance: ['available', 'cleaning'],
   reserved: [],
   occupied: [],
+  // Set by the manager / backend only; the receptionist cannot change them
+  under_renovation: [],
+  storage: [],
 };
 
 export const ROOM_FLOOR_OPTIONS: RoomOption<RoomFloor | ''>[] = [

@@ -1,0 +1,42 @@
+.rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6) var(--space-6);
+}
+
+@media (max-width: 80rem) {
+  .rooms-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 56rem) {
+  .rooms-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 40rem) {
+  .rooms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--space-3) var(--space-4) var(--space-4); }
+}
+/* One group per floor: a small title with a hairline, then that floor's cards */
+.rooms-floor + .rooms-floor { margin-top: var(--space-2); }
+
+.rooms-floor__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) var(--space-6) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.rooms-floor__title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+@media (max-width: 40rem) {
+  .rooms-floor__title { padding: var(--space-4) var(--space-4) 0; }
+}

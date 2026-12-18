@@ -15,6 +15,7 @@ const { isObjectId } = require('../../utils/ids');
 const { audit } = require('../audit/audit.service');
 const { AUDIT } = require('../audit/audit.actions');
 const { toRoomDto, toHistoryDto } = require('./room.dto');
+const { OUT_OF_SERVICE } = require('./room.constants');
 
 // ما يقدر الموظف يختاره (reserved/occupied بيحطهم السيرفر بس)
 const ALLOWED = {
@@ -23,6 +24,8 @@ const ALLOWED = {
   maintenance: ['available', 'cleaning'],
   reserved: [],
   occupied: [],
+  under_renovation: [],
+  storage: [],
 };
 
 const byRoomNumber = (a, b) =>
@@ -131,7 +134,7 @@ async function checkAvailability({ check_in, check_out, room_type }, now) {
   // يوم الخروج مش بيتحسب: حجز تاني ممكن يبدأ فيه
   const bookedRoomIds = await RoomNight.distinct('room_id', { day: { $in: stayDays(inDay, nights) } });
 
-  const filter = { _id: { $nin: bookedRoomIds }, status: { $ne: 'maintenance' } };
+const filter = { _id: mongoose.trusted({ $nin: bookedRoomIds }), status: mongoose.trusted({ $nin: ['maintenance', ...OUT_OF_SERVICE] }) };
   if (room_type) filter.room_type = String(room_type);
   const rooms = await Room.find(filter).lean();
   return { data: await toDtos(rooms, now) };

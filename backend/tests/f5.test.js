@@ -382,6 +382,8 @@ describe('Feature 5: Rooms & Dashboard', () => {
       occupied: 1,
       cleaning: 1,
       maintenance: 1,
+      under_renovation: 0,
+storage: 0,
     });
     expect(res.body.rooms_needing_cleaning).toBe(1);
     expect(res.body.open_maintenance_issues).toBe(1);

@@ -24,6 +24,7 @@ const DailyClosing = require('./DailyClosing');
 const Notification = require('./Notification');
 const Setting = require('./Setting');
 const Expense = require('./Expense');
+const GuestSurvey = require('./GuestSurvey');
 
 module.exports = {
   Staff,
@@ -52,4 +53,5 @@ module.exports = {
   Notification,
   Setting,
   Expense,
+  GuestSurvey,
 };

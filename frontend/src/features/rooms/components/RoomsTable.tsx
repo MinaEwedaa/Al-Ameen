@@ -35,7 +35,7 @@ export function RoomsTable({ rooms, totalRooms, language, page, totalPages, onPa
       const room = row as Room;
       return <span className="rooms-table__number">{formatNumber(Number(room.number), language)}</span>;
     } },
-    { key: 'type', label: t('rooms.table.roomType'), render: (row: unknown) => t(`rooms.type.${(row as Room).type}`) },
+    { key: 'type', label: t('rooms.table.roomType'), render: (row: unknown) => { const room = row as Room; return room.type ? t(`rooms.type.${room.type}`) : '—'; } },
     { key: 'status', label: t('rooms.table.status'), render: (row: unknown) => <RoomStatusBadge status={(row as Room).status} language={language} /> },
     { key: 'guestName', label: t('rooms.table.guest'), render: (row: unknown) => getRoomGuestName(row as Room, language) },
     { key: 'floor', label: t('rooms.table.floor'), render: (row: unknown) => t(`rooms.floor.${(row as Room).floor}`) },

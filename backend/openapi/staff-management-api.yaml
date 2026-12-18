@@ -752,6 +752,42 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /reservations/walk-in:
+    post:
+      tags: [Reservations]
+      operationId: createWalkInReservation
+      summary: Instant walk-in stay
+      description: |
+        In one transaction: creates the guest (if new_guest is sent), creates the reservation, records the first payment and checks the guest in. The room becomes occupied.
+        For a guest arriving before 12:00 Cairo time, either use the stay day that started yesterday (no fee), or check_in = today with early_arrival: true. The half-day fee is then included in total_amount at creation, so the full amount can be paid in this request.
+        Returns 409 CONFLICT if the room is not available, on a double booking, or if new_guest.id_number already belongs to another guest. Returns 400 if the payment is above the remaining amount.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthorizationHeader'
+        - $ref: '#/components/parameters/TestTimeHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationWalkInCreate'
+      responses:
+        '201':
+          description: Walk-in reservation created, paid and checked in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /reservations/{reservation_id}:
     get:
       tags: [Reservations]
@@ -1072,7 +1108,7 @@ paths:
       tags: [Cleaning tasks]
       operationId: createCleaningTask
       summary: Record a room that needs cleaning
-      description: The receptionist assigns the cleaner because housekeeping has no system access, so `cleaner_name` is free text. The server sets `status=pending`, `assigned_date`, the shift and the staff member.
+      description: The receptionist assigns the cleaner because housekeeping has no system access, so `cleaner_name` is free text. The server sets `status=pending`, `assigned_date`, the shift and the staff member. The server also sets the room status to `cleaning` (and writes a status history row) unless a maintenance issue is already open on the room. A room that is `occupied` cannot be cleaned and returns `409 INVALID_STATUS_TRANSITION`.
       parameters:
         - $ref: '#/components/parameters/AuthorizationHeader'
         - $ref: '#/components/parameters/TestTimeHeader'
@@ -1167,7 +1203,7 @@ paths:
       tags: [Cleaning tasks]
       operationId: updateCleaningTask
       summary: Assign a cleaner, change priority or notes, or mark done
-      description: Setting `status` to `done` makes the server fill `finished_date`. A task created at check-out has no cleaner name and shows as pending until one is assigned. A `done` task cannot go back to `pending`.
+      description: Setting `status` to `done` makes the server fill `finished_date`. A task created at check-out has no cleaner name and shows as pending until one is assigned. A `done` task cannot go back to `pending`. When the task becomes `done` the server recomputes the room status from the requests still open on the room (maintenance open or in progress gives `maintenance`, otherwise a pending cleaning task gives `cleaning`, otherwise `available`). An `occupied` room is never changed.
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/AuthorizationHeader'
@@ -1202,7 +1238,7 @@ paths:
       tags: [Maintenance issues]
       operationId: createMaintenanceIssue
       summary: Report a maintenance problem
-      description: The server sets `status=open`, `created_date`, the shift and the reporting staff member.
+      description: The server sets `status=open`, `created_date`, the shift and the reporting staff member. Unless the room is `occupied`, the server also sets the room status to `maintenance` and writes a status history row. An `occupied` room stays `occupied` and the issue is only recorded.
       parameters:
         - $ref: '#/components/parameters/AuthorizationHeader'
         - $ref: '#/components/parameters/TestTimeHeader'
@@ -1299,6 +1335,7 @@ paths:
       summary: Update an issue or mark it resolved
       description: |
         Resolving is a PATCH with `{ "status": "resolved" }`. The server fills `resolved_date`. A `resolved` issue cannot be reopened by the receptionist.
+                  When the issue is `resolved` the server recomputes the room status from the requests still open on the room (maintenance open or in progress gives `maintenance`, otherwise a pending cleaning task gives `cleaning`, otherwise `available`). An `occupied` room is never changed.
       parameters:
         - $ref: '#/components/parameters/IssueId'
         - $ref: '#/components/parameters/AuthorizationHeader'
@@ -1328,6 +1365,68 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /expenses:
+    post:
+      tags: [Expenses]
+      operationId: createExpense
+      summary: Record a shift expense
+      description: Records money the hotel spent during the shift (electricity, water, supplies...). The server sets `staff_id`, `shift_id` and `expense_datetime` itself. Expenses are append-only, with no update or delete, and a mistake is corrected from the Manager system.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthorizationHeader'
+        - $ref: '#/components/parameters/TestTimeHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseCreate'
+            example:
+              category: electricity
+              amount: 450.00
+              notes: Electricity bill
+      responses:
+        '201':
+          description: Expense recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Expenses]
+      operationId: listShiftExpenses
+      summary: Expenses of the caller's current shift
+      description: Only the current shift is listed. A read-only session gets an empty list.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AuthorizationHeader'
+        - $ref: '#/components/parameters/TestTimeHeader'
+      responses:
+        '200':
+          description: Expenses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Expense'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /payments:
     post:
       tags: [Payments]
@@ -1817,7 +1916,7 @@ components:
       enum: [low, medium, high, urgent]
     RoomStatus:
       type: string
-      enum: [available, reserved, occupied, cleaning, maintenance, out_of_service]
+      enum: [available, reserved, occupied, cleaning, maintenance, out_of_service, under_renovation, storage]
     ReservationStatus:
       type: string
       enum: [confirmed, checked_in, checked_out, cancelled]
@@ -2019,7 +2118,7 @@ components:
           $ref: '#/components/schemas/PaymentTotals'
     Room:
       type: object
-      required: [room_id, room_number, room_type, status, description, price_per_night, half_day_price]
+      required: [room_id, room_number, room_type, capacity, status, description, price_per_night, half_day_price]
       properties:
         room_id:
           type: string
@@ -2033,7 +2132,13 @@ components:
           example: 1
         room_type:
           type: string
+          nullable: true
           example: double
+        capacity:
+          type: integer
+          nullable: true
+          enum: [2, 3, 4, null]
+          description: Maximum number of guests (2, 3, or 4). Null when not set.
         status:
           $ref: '#/components/schemas/RoomStatus'
         description:
@@ -2260,6 +2365,82 @@ components:
         notes:
           type: string
           maxLength: 500
+    WalkInPayment:
+      type: object
+      required: [amount, payment_method]
+      properties:
+        amount:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethod'
+        notes:
+          type: string
+          maxLength: 500
+    ReservationWalkInCreate:
+      type: object
+      required: [room_id, check_in, check_out, payment]
+      oneOf:
+        - required: [guest_id]
+        - required: [new_guest]
+      properties:
+        guest_id:
+          type: string
+          description: Existing guest. Exactly one of guest_id or new_guest is required.
+        new_guest:
+          $ref: '#/components/schemas/GuestCreate'
+        room_id:
+          type: string
+        check_in:
+          type: string
+          format: date-time
+          description: Stay day start, always noon Cairo time.
+        check_out:
+          type: string
+          format: date-time
+          description: Noon Cairo time. Must be after check_in.
+        early_arrival:
+          type: boolean
+          default: false
+          description: Send true when the guest arrives before 12:00 Cairo time and the room is free. Adds one half-day price to total_amount at creation.
+        payment:
+          $ref: '#/components/schemas/WalkInPayment'
+    ExpenseCategory:
+      type: string
+      enum: [electricity, water, maintenance_supplies, cleaning_supplies, internet, emergency, other]
+    ExpenseCreate:
+      type: object
+      required: [category, amount]
+      properties:
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        amount:
+          $ref: '#/components/schemas/Money'
+        notes:
+          type: string
+          maxLength: 500
+    Expense:
+      type: object
+      required: [expense_id, staff_id, shift_id, category, amount, expense_datetime]
+      properties:
+        expense_id:
+          type: string
+        staff_id:
+          type: string
+        shift_id:
+          type: string
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        amount:
+          $ref: '#/components/schemas/Money'
+        notes:
+          type: string
+          nullable: true
+        expense_datetime:
+          type: string
+          format: date-time
     Payment:
       type: object
       required: [payment_id, reservation_id, staff_id, shift_id, amount, payment_method, payment_datetime, payment_verified]

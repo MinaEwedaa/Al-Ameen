@@ -279,9 +279,9 @@ describe('Feature 9: Check-in, Extend, and Check-out', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.early_arrival).toBe(true);
-      // 4500 + 500 = 5000 EGP
-      expect(res.body.total_amount).toBe(5000);
-      expect(res.body.remaining_amount).toBe(4000);
+      // 09:00 is free under the new rule: 4500 EGP, no early fee
+      expect(res.body.total_amount).toBe(4500);
+      expect(res.body.remaining_amount).toBe(3500);
     });
 
     test('early_arrival: true after 12:00 PM returns 409 CONFLICT', async () => {

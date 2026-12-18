@@ -45,4 +45,5 @@ export interface MaintenanceFilters {
 export interface RoomRef {
   room_id: string | number;
   room_number?: string;
+  status?: string;
 }

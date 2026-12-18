@@ -42,6 +42,7 @@ app.use(
     redact: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'res.headers["set-cookie"]',
       'req.body.password',
       'req.body.current_password',
       'req.body.new_password',
@@ -65,6 +66,8 @@ const MANAGER_PREFIX = /^\/api\/v1\/manager(\/|$)/;
 const SUBMANAGER_PREFIX = /^\/api\/v1\/sub-manager(\/|$)/;
 
 app.get('/health', (req, res) => res.json({ ok: true }));
+app.use('/api/v1/guest-surveys', require('./modules/guest-surveys/guestSurvey.routes'));
+app.use('/api/v1/chatbot', require('./modules/chatbot/chatbot.routes'));
 
 const apiSpecPath = path.resolve(__dirname, '../openapi/staff-management-api.yaml');
 const managerApiSpecPath = path.resolve(__dirname, '../openapi/manager-api.yaml');
@@ -117,6 +120,7 @@ app.use('/api/v1/guests', require('./modules/guests/guest.routes'));
 app.use('/api/v1/reservations', require('./modules/reservations/reservation.routes'));
 app.use('/api/v1/approval-requests', require('./modules/approvals/approval.routes'));
 app.use('/api/v1/payments', require('./modules/payments/payment.routes'));
+app.use('/api/v1/expenses', require('./modules/expenses/expense.routes'));
 app.use('/api/v1/cleaning-tasks', require('./modules/cleaning/cleaning.routes'));
 app.use('/api/v1/maintenance-issues', require('./modules/maintenance/maintenance.routes'));
 app.use('/api/v1/leave-requests', require('./modules/manager/leaves/receptionistLeave.routes'));
